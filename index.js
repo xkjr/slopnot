@@ -120,6 +120,23 @@ const config = {
       "error-handling-correctness-only",
     ],
     "@typescript-eslint/triple-slash-reference": "error",
+    "perfectionist/sort-enums": [
+      "error",
+      {
+        partitionByComment: true,
+        sortByValue: "always",
+      },
+    ],
+    "perfectionist/sort-heritage-clauses": "error",
+    "perfectionist/sort-interfaces": "error",
+    "perfectionist/sort-jsx-props": "error",
+    "perfectionist/sort-object-types": "error",
+    "perfectionist/sort-objects": [
+      "error",
+      {
+        partitionByComment: true,
+      },
+    ],
     "array-callback-return": "error",
     "constructor-super": "error",
     curly: "error",
