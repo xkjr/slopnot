@@ -292,7 +292,9 @@ function widenedBinding(variable, resolve) {
       : broadTypeKind(initializerAssertion.typeAnnotation)
   const declaredBroadKind =
     declaredType === undefined ? null : broadTypeKind(declaredType)
-  const broadKind = declaredBroadKind ?? initializerBroadKind
+  // An explicit annotation decides the binding's type, whatever the initializer asserts.
+  const broadKind =
+    declaredType === undefined ? initializerBroadKind : declaredBroadKind
   if (broadKind === null) {
     return null
   }
