@@ -7,11 +7,16 @@ export const requireUseEffectArgumentsRule = {
         if (node.callee.type === "Identifier") {
           name = node.callee.name
         } else if (node.callee.type === "MemberExpression") {
-          const object = node.callee.object
-          const property = node.callee.property
+          const { computed, object, property } = node.callee
+          let member = null
+          if (!computed && property.type === "Identifier") {
+            member = property.name
+          } else if (computed && property.type === "Literal") {
+            member = property.value
+          }
 
-          if (object.type === "Identifier" && property.type === "Identifier") {
-            name = `${object.name}.${property.name}`
+          if (object.type === "Identifier" && member !== null) {
+            name = `${object.name}.${member}`
           }
         }
 
@@ -31,7 +36,10 @@ export const requireUseEffectArgumentsRule = {
               specifier.imported.name === "useEffect"
             ) {
               useEffectNames.add(specifier.local.name)
-            } else if (specifier.type === "ImportDefaultSpecifier") {
+            } else if (
+              specifier.type === "ImportDefaultSpecifier" ||
+              specifier.type === "ImportNamespaceSpecifier"
+            ) {
               useEffectNames.add(`${specifier.local.name}.useEffect`)
             }
           }

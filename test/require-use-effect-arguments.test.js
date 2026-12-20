@@ -28,6 +28,15 @@ tsxRuleTester.run(
         errors: [{ message: message("React.useEffect") }],
       },
       {
+        code: "import React from 'react';\nReact['useEffect'](() => {});",
+        errors: [{ message: message("React.useEffect") }],
+      },
+      {
+        code: "import * as React from 'react';\nReact.useEffect(() => {});",
+        errors: [{ message: message("React.useEffect") }],
+        name: "namespace import",
+      },
+      {
         code: "import R, { useEffect } from 'react';\nR.useEffect(f);\nuseEffect(f);",
         errors: [
           { message: message("R.useEffect") },
@@ -41,11 +50,8 @@ tsxRuleTester.run(
       "import { useEffect as ue } from 'react';\nuseEffect(() => {});",
       "import React from 'react';\nuseEffect(() => {});",
       "import React from 'react';\nReact.useEffect(() => {}, []);",
-      "import React from 'react';\nReact['useEffect'](() => {});",
-      {
-        code: "import * as React from 'react';\nReact.useEffect(() => {});",
-        name: "Current behavior: namespace imports are not tracked",
-      },
+      "import React from 'react';\nReact[useEffect](() => {});",
+      "import * as React from 'react';\nReact.useEffect(() => {}, []);",
       "import { useEffect } from 'preact/hooks';\nuseEffect(() => {});",
       "import React from 'preact';\nReact.useEffect(() => {});",
       "useEffect(() => {});",
