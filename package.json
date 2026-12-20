@@ -1,7 +1,7 @@
 {
   "name": "peec-anti-slop",
   "version": "1.0.0",
-  "description": "Anti-slop Oxlint plugin for Peec AI",
+  "description": "Anti-slop Oxlint plugin",
   "files": [
     "index.js"
   ],
