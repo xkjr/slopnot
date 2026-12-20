@@ -1,6 +1,7 @@
 import {
   classifyUnsafeDictionary,
   classifyUnsafeDictionaryValue,
+  unwrapDictionaryWrappers,
 } from "../shared/dict-types.js"
 import { visibleTypeAlias, withTypeBindings } from "../shared/type-alias.js"
 
@@ -63,15 +64,19 @@ function isInsideTypeAliasDeclaration(node) {
   return false
 }
 
-function isPlainAliasConsumerUse(node, environment) {
-  if (node.type !== "TSTypeReference" || node.typeArguments?.params.length) {
+/** A use, possibly behind built-in wrappers, of an alias whose own declaration already reports. */
+function isReportedAliasConsumerUse(node, environment) {
+  const reference = unwrapDictionaryWrappers(node, environment)
+  if (reference.type !== "TSTypeReference") {
     return false
   }
-  const name = typeReferenceName(node)
+  const name = typeReferenceName(reference)
+  const alias =
+    name === null ? null : visibleTypeAlias(name, reference, environment)
   return (
-    name !== null &&
-    visibleTypeAlias(name, node, environment) !== null &&
-    !isInsideTypeAliasDeclaration(node)
+    alias !== null &&
+    !isInsideTypeAliasDeclaration(node) &&
+    classifyUnsafeDictionary(alias.typeAnnotation, environment) !== null
   )
 }
 
@@ -92,7 +97,7 @@ function isSuppressed(node, environment) {
   if (isInsideTypeParameterConstraint(node)) {
     return true
   }
-  if (isPlainAliasConsumerUse(node, environment)) {
+  if (isReportedAliasConsumerUse(node, environment)) {
     return true
   }
   let current = node.parent
@@ -100,6 +105,17 @@ function isSuppressed(node, environment) {
     if (
       isTypeNode(current) &&
       classifyUnsafeDictionary(current, environment) !== null
+    ) {
+      return true
+    }
+    if (
+      current.type === "TSIndexSignature" &&
+      current.parent.type !== "TSTypeLiteral" &&
+      current.typeAnnotation &&
+      classifyUnsafeDictionaryValue(
+        current.typeAnnotation.typeAnnotation,
+        environment
+      ) !== null
     ) {
       return true
     }

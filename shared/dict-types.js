@@ -142,6 +142,11 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
   if (declaration?.type === "TSInterfaceDeclaration") {
     return isEffectivelyEmptyInterface(declaration) ? "empty-object" : null
   }
+  if (declaration?.type === "MergedInterfaces") {
+    return declaration.declarations.every(isEffectivelyEmptyInterface)
+      ? "empty-object"
+      : null
+  }
   if (
     declaration?.type !== "TSTypeAliasDeclaration" ||
     resolvingAliases.has(name)
@@ -289,6 +294,25 @@ function dictionaryValueTypes(
   )
 }
 
+/** Strip built-in wrappers that hand their dictionary argument through (Readonly, Partial, Pick, ...). */
+export function unwrapDictionaryWrappers(type, environment) {
+  let current = unwrapTransparentType(type)
+  while (current.type === "TSTypeReference") {
+    const name = typeReferenceName(current)
+    const wrapped = current.typeArguments?.params[0]
+    if (
+      name === null ||
+      wrapped === undefined ||
+      !(TRANSPARENT_WRAPPERS.has(name) || name === "Pick" || name === "Omit") ||
+      !isBuiltIn(name, current, environment)
+    ) {
+      break
+    }
+    current = unwrapTransparentType(wrapped)
+  }
+  return current
+}
+
 export function classifyUnsafeDictionaryValue(valueType, environment) {
   const unsafeValue = unsafeDirectValue(
     valueType,
@@ -379,7 +403,7 @@ export function classifyWideningTarget(type, environment) {
           )
     return resolved?.kind === "open dictionary"
       ? { kind: "generic container" }
-      : null
+      : resolved
   }
   const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map())
   if (substitutions === null) {

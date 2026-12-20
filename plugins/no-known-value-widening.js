@@ -278,11 +278,23 @@ function functionName(sourceCode, owner) {
   if (owner.id !== null) {
     return owner.id.name
   }
-  const parent = owner.parent
+  let holder = owner
+  while (
+    holder.parent.expression === holder &&
+    unwrapExpression(holder.parent) !== holder.parent
+  ) {
+    holder = holder.parent
+  }
+  const parent = holder.parent
   if (parent.type === "VariableDeclarator" && parent.id.type === "Identifier") {
     return parent.id.name
   }
-  if (parent.type === "MethodDefinition") {
+  if (
+    (parent.type === "MethodDefinition" ||
+      parent.type === "Property" ||
+      parent.type === "PropertyDefinition") &&
+    parent.value === holder
+  ) {
     return sourceKeyName(sourceCode, parent.key)
   }
   return "anonymous function"

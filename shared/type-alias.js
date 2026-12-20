@@ -42,8 +42,25 @@ function recordBinding(node, environment) {
   }
   const scope =
     node.type === "ClassExpression" ? node : enclosingTypeScope(node)
-  // Merged or ambiguous declarations cannot be classified from a single node.
-  scopes.set(scope, scopes.has(scope) ? null : node)
+  scopes.set(
+    scope,
+    scopes.has(scope) ? mergedBinding(scopes.get(scope), node) : node
+  )
+}
+
+/** Keep merged interfaces together; any other duplicate declaration is ambiguous. */
+function mergedBinding(existing, node) {
+  if (node.type !== "TSInterfaceDeclaration") {
+    return null
+  }
+  if (existing?.type === "TSInterfaceDeclaration") {
+    return { declarations: [existing, node], type: "MergedInterfaces" }
+  }
+  if (existing?.type === "MergedInterfaces") {
+    existing.declarations.push(node)
+    return existing
+  }
+  return null
 }
 
 /**
@@ -88,7 +105,8 @@ export function withTypeBindings(context, createVisitors) {
   return visitors
 }
 
-// undefined means unbound; null means a type parameter or multiple declarations.
+// undefined means unbound; null means a type parameter or ambiguous declarations;
+// merged interfaces resolve to `{ type: "MergedInterfaces", declarations }`.
 export function visibleTypeBinding(name, use, environment) {
   const scopes = environment.bindingsByName.get(name)
   let child = null

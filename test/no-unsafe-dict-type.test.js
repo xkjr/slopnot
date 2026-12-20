@@ -497,6 +497,13 @@ type A = Record<string, V>;`,
         name: "unknown alias",
       },
       {
+        code: `interface E {}
+interface E {}
+type A = Record<string, E>;`,
+        errors: [unsafe("empty-object", 3, 9, 3, 26)],
+        name: "merged empty interfaces",
+      },
+      {
         code: `type A = Record<string, V>;
 type V = unknown;`,
         errors: [unsafe("unknown", 1, 9, 1, 26)],
@@ -601,10 +608,10 @@ type A = Record<string, E>;`,
         name: "empty interface with heritage",
       },
       {
-        code: `interface E {}
+        code: `interface E { a: string }
 interface E {}
 type A = Record<string, E>;`,
-        name: "merged interfaces are ambiguous",
+        name: "merged interfaces with a member",
       },
       {
         code: `interface E {}
@@ -669,15 +676,18 @@ type B = { [k: string]: A };`,
         ],
         name: "dictionary alias used as a value inside another alias",
       },
-      // Current behavior: wrapping an already-reported alias reports the consumer again.
       {
         code: `type D = Record<string, unknown>;
-let x: Partial<D>;`,
-        errors: [
-          unsafe("unknown", 1, 9, 1, 32),
-          unsafe("unknown", 2, 7, 2, 17),
-        ],
-        name: "wrapped alias consumer reports",
+let x: Partial<D>;
+let y: Readonly<Pick<D, "a">>;`,
+        errors: [unsafe("unknown", 1, 9, 1, 32)],
+        name: "wrapped alias consumer reports only at the alias",
+      },
+      {
+        code: `type D<T> = Record<string, unknown>;
+let x: D<string>;`,
+        errors: [unsafe("unknown", 1, 12, 1, 35)],
+        name: "generic alias with concrete unsafe body reports only at the alias",
       },
       {
         code: `type D<T> = Record<string, T>;
@@ -735,13 +745,14 @@ type A = D<Record<string, unknown>>;`,
         errors: [unsafe("unknown", 2, 9, 2, 35)],
         name: "identity alias around dictionary reports once",
       },
-    ],
-    valid: [
       {
         code: `type D<T = unknown> = Record<string, T>;
 let x: D;`,
-        name: "plain consumer of defaulted alias is suppressed",
+        errors: [unsafe("unknown", 2, 7, 2, 8)],
+        name: "defaulted alias reports at plain use",
       },
+    ],
+    valid: [
       {
         code: `type D<T = unknown> = Record<string, T>;
 let x: D<string>;`,
@@ -788,7 +799,6 @@ let y: Bag<string>;`,
         errors: [unsafe("unknown", 2, 7, 2, 19)],
         name: "unsafe argument reports at use",
       },
-      // Current behavior: unlike defaulted aliases, plain uses of defaulted generic interfaces are not suppressed.
       {
         code: `interface Bag<T = any> { [k: string]: T }
 let x: Bag;`,
@@ -957,8 +967,8 @@ ruleTester.run("no-unsafe-dict-type: suppression", noUnsafeDictionaryTypeRule, {
     },
     {
       code: "interface I { [k: string]: unknown | { [j: string]: any } }",
-      errors: [unsafe("union", 1, 14, 1, 57), unsafe("any", 1, 37, 1, 57)],
-      name: "interface signature does not suppress nested literal",
+      errors: [unsafe("union", 1, 14, 1, 57)],
+      name: "unsafe interface signature suppresses nested literal",
     },
     {
       code: `type D = Record<string, unknown>;
