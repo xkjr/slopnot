@@ -82,10 +82,18 @@ ruleTester.run("no-chained-type-asserts", noChainedTypeAssertsRule, {
     },
     {
       code: "const x = (a as unknown as Foo)! as Bar;",
-      errors: [{ column: 11, endColumn: 30, ...chained }],
-      // Current behavior: a non-null assertion breaks the chain, so only the
-      // inner chain is reported; `(...)! as Bar` counts as a single assertion.
-      name: "non-null assertion splits chains",
+      errors: [{ column: 10, endColumn: 39, ...chained }],
+      name: "non-null assertion does not split the chain",
+    },
+    {
+      code: "const x = (a as Foo)! as Bar;",
+      errors: [chained],
+      name: "non-null assertion between assertions",
+    },
+    {
+      code: "const x = (a as Foo satisfies Bar) as Baz;",
+      errors: [chained],
+      name: "satisfies between assertions",
     },
   ],
   valid: [
@@ -118,8 +126,8 @@ ruleTester.run("no-chained-type-asserts", noChainedTypeAssertsRule, {
       name: "sibling assertions in binary expression",
     },
     {
-      code: "const x = (a as Foo satisfies Bar) as Baz;",
-      name: "satisfies between assertions",
+      code: "const x = (a! satisfies Foo) as Bar;",
+      name: "single assertion over non-null and satisfies",
     },
     {
       code: "const x = (value satisfies Foo) as Bar;",

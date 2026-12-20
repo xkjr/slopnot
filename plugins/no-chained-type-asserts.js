@@ -1,7 +1,14 @@
-import { unwrapExpressionParentheses } from "../shared/unwrap-expression.js"
-
 function isTypeAssertionExpression(node) {
   return node.type === "TSAsExpression" || node.type === "TSTypeAssertion"
+}
+
+/** Wrappers that sit between two assertions without ending the chain. */
+function isChainTransparent(node) {
+  return (
+    node.type === "ParenthesizedExpression" ||
+    node.type === "TSNonNullExpression" ||
+    node.type === "TSSatisfiesExpression"
+  )
 }
 
 function isConstAssertion(node) {
@@ -17,10 +24,7 @@ function isOutermostAssertionInChain(node) {
   let current = node
   let parent = node.parent
 
-  while (
-    parent.type === "ParenthesizedExpression" &&
-    parent.expression === current
-  ) {
+  while (isChainTransparent(parent) && parent.expression === current) {
     current = parent
     parent = parent.parent
   }
@@ -36,7 +40,10 @@ function isForbiddenAssertionChain(node) {
   while (isTypeAssertionExpression(current)) {
     assertionCount += 1
     hasNonConstAssertion ||= !isConstAssertion(current)
-    current = unwrapExpressionParentheses(current.expression)
+    current = current.expression
+    while (isChainTransparent(current)) {
+      current = current.expression
+    }
   }
 
   return assertionCount > 1 && hasNonConstAssertion
