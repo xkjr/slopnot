@@ -14,6 +14,14 @@ const config = {
       name: "anti-slop",
       specifier: import.meta.resolve("./plugins/index.js"),
     },
+    {
+      name: "perfectionist",
+      specifier: import.meta.resolve("eslint-plugin-perfectionist"),
+    },
+    {
+      name: "no-only-tests",
+      specifier: import.meta.resolve("eslint-plugin-no-only-tests"),
+    },
   ],
   options: {
     reportUnusedDisableDirectives: "error",
