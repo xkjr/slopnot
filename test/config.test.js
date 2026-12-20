@@ -74,9 +74,15 @@ describe("index.js config", () => {
     ).toEqual([
       "anti-slop/no-array-filter-map",
       "anti-slop/no-chained-type-asserts",
+      "anti-slop/no-conditional-empty-object-spread",
       "anti-slop/no-instanceof",
       "anti-slop/no-known-value-widening",
+      "anti-slop/no-object-params",
       "anti-slop/no-reduce-accumulator-copy",
+      "anti-slop/no-reflect-apply",
+      "anti-slop/no-reflect-get",
+      "anti-slop/no-ternary-in-jsx",
+      "anti-slop/no-unknown-returns",
       "anti-slop/no-unknown-type-aliases",
       "anti-slop/no-unsafe-dict-type",
       "anti-slop/no-wide-then-assert",
@@ -207,6 +213,15 @@ describe("oxlint CLI with index.js", () => {
 
   it("runs every enabled anti-slop rule", async () => {
     const diagnostics = await lint({
+      "calls.ts": [
+        'export const read = (target: Map<string, number>) => Reflect.get(target, "size");',
+        "export const call = (fn: () => number) => Reflect.apply(fn, undefined, []);",
+        "const extra = { a: 1 };",
+        "export const options = (flag: boolean) => ({ ...(flag ? extra : {}) });",
+        "export const take = (value: object) => value;",
+        "export const parse = (text: string): unknown => JSON.parse(text);",
+        "",
+      ].join("\n"),
       "effect.tsx": [
         'import { useEffect } from "react";',
         "export function App() {",
@@ -236,10 +251,26 @@ describe("oxlint CLI with index.js", () => {
         "export const copies = [1, 2].reduce((acc: Array<number>, x) => acc.concat(x), []);",
         "",
       ].join("\n"),
+      "view.jsx":
+        'export const view = (ready) => <div>{ready ? "yes" : "no"}</div>;\n',
     })
-    expect(diagnostics).toHaveLength(10)
+    expect(diagnostics).toHaveLength(16)
     expect(diagnostics).toEqual(
       expect.arrayContaining([
+        { code: "anti-slop(no-reflect-get)", filename: "calls.ts", line: 1 },
+        { code: "anti-slop(no-reflect-apply)", filename: "calls.ts", line: 2 },
+        {
+          code: "anti-slop(no-conditional-empty-object-spread)",
+          filename: "calls.ts",
+          line: 4,
+        },
+        { code: "anti-slop(no-object-params)", filename: "calls.ts", line: 5 },
+        {
+          code: "anti-slop(no-unknown-returns)",
+          filename: "calls.ts",
+          line: 6,
+        },
+        { code: "anti-slop(no-ternary-in-jsx)", filename: "view.jsx", line: 1 },
         {
           code: "anti-slop(no-unknown-type-aliases)",
           filename: "types.ts",
@@ -294,17 +325,6 @@ describe("oxlint CLI with index.js", () => {
     expect(
       await lint({ "types.ts": 'export const count: number = "one";\n' })
     ).toEqual([{ code: "typescript(TS2322)", filename: "types.ts", line: 1 }])
-  })
-
-  it("does not run anti-slop rules that are left disabled", async () => {
-    expect(
-      await lint({
-        "disabled.ts": [
-          "export const read = (target: Map<string, number>) => Reflect.get(target, 'size');",
-          "",
-        ].join("\n"),
-      })
-    ).toEqual([])
   })
 
   it("allows instanceof checks against error classes", async () => {
