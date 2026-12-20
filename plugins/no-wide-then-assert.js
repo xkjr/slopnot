@@ -1,3 +1,4 @@
+import { bindingInitializer } from "../shared/binding-init.js"
 import { unwrapExpressionParentheses } from "../shared/unwrap-expression.js"
 
 const functionBoundaryTypes = new Set([
@@ -251,7 +252,6 @@ function knownValueEvidence(expression, resolve, boundary, visitedVariables) {
     declarator === null ||
     declarator.parent.type !== "VariableDeclaration" ||
     declarator.parent.kind !== "const" ||
-    declarator.init === null ||
     variable.references.some(
       (reference) => reference.isWrite() && !reference.init
     ) ||
@@ -259,14 +259,13 @@ function knownValueEvidence(expression, resolve, boundary, visitedVariables) {
   ) {
     return null
   }
+  const initializer = bindingInitializer(declarator, variable.name)
+  if (initializer === null) {
+    return null
+  }
 
   visitedVariables.add(variable)
-  return knownValueEvidence(
-    declarator.init,
-    resolve,
-    boundary,
-    visitedVariables
-  )
+  return knownValueEvidence(initializer, resolve, boundary, visitedVariables)
 }
 
 function widenedBinding(variable, resolve) {

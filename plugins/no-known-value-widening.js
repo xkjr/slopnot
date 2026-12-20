@@ -1,3 +1,4 @@
+import { bindingInitializer } from "../shared/binding-init.js"
 import {
   classifyUnsafeDictionaryValue,
   classifyWideningTarget,
@@ -63,15 +64,15 @@ function hasKnownEvidence(
     return false
   }
   const declarator = variableDeclarator(variable)
-  if (
-    declarator === null ||
-    declarator.init === null ||
-    !isStableConstVariable(variable, declarator)
-  ) {
+  if (declarator === null || !isStableConstVariable(variable, declarator)) {
+    return false
+  }
+  const initializer = bindingInitializer(declarator, variable.name)
+  if (initializer === null) {
     return false
   }
   visitedVariables.add(variable)
-  return hasKnownEvidence(sourceCode, declarator.init, visitedVariables)
+  return hasKnownEvidence(sourceCode, initializer, visitedVariables)
 }
 
 function isFunctionExpression(node) {
@@ -112,7 +113,7 @@ function localFunctionForCall(sourceCode, callee) {
   ) {
     return null
   }
-  const initializer = definition.node.init
+  const initializer = bindingInitializer(definition.node, variable.name)
   if (initializer === null) {
     return null
   }
@@ -206,17 +207,17 @@ function hasKnownCallArgumentEvidence(
     return hasInformativeType(annotation.typeAnnotation, environment)
   }
   const declarator = variableDeclarator(variable)
-  if (
-    declarator === null ||
-    declarator.init === null ||
-    !isStableConstVariable(variable, declarator)
-  ) {
+  if (declarator === null || !isStableConstVariable(variable, declarator)) {
+    return false
+  }
+  const initializer = bindingInitializer(declarator, variable.name)
+  if (initializer === null) {
     return false
   }
   visitedVariables.add(variable)
   return hasKnownCallArgumentEvidence(
     sourceCode,
-    declarator.init,
+    initializer,
     environment,
     visitedVariables
   )
