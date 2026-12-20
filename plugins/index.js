@@ -7,6 +7,7 @@ import { noObjectParamsRule } from "./no-object-params.js"
 import { noReduceAccumulatorCopyRule } from "./no-reduce-accumulator-copy.js"
 import { noReflectApplyRule } from "./no-reflect-apply.js"
 import { noReflectGetRule } from "./no-reflect-get.js"
+import { noTernaryInJsxRule } from "./no-ternary-in-jsx.js"
 import { noUnknownReturnsRule } from "./no-unknown-returns.js"
 import { noUnknownTypeAliasesRule } from "./no-unknown-type-aliases.js"
 import { noUnsafeDictionaryTypeRule } from "./no-unsafe-dict-type.js"
@@ -25,6 +26,7 @@ export default {
     "no-reduce-accumulator-copy": noReduceAccumulatorCopyRule,
     "no-reflect-apply": noReflectApplyRule,
     "no-reflect-get": noReflectGetRule,
+    "no-ternary-in-jsx": noTernaryInJsxRule,
     "no-unknown-returns": noUnknownReturnsRule,
     "no-unknown-type-aliases": noUnknownTypeAliasesRule,
     "no-unsafe-dict-type": noUnsafeDictionaryTypeRule,
