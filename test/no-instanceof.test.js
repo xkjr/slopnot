@@ -24,7 +24,6 @@ ruleTester.run("no-instanceof", noInstanceofRule, {
     "x instanceof MyCustomError;",
     "x instanceof NotFoundException;",
     "x instanceof Exception;",
-    // Current behavior: parentheses are not preserved in the AST, so a parenthesized Error name is allowed.
     { code: "x instanceof (FooError);", name: "parenthesized right" },
     "x in y;",
     "typeof x === 'object';",

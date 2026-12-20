@@ -8,6 +8,7 @@ const unknownReturn = (location = {}) => ({
 
 ruleTester.run("no-unknown-returns", noUnknownReturnsRule, {
   invalid: [
+    // Every function-like visitor.
     {
       code: "const f = (): unknown => 1;",
       errors: [
@@ -116,6 +117,7 @@ ruleTester.run("no-unknown-returns", noUnknownReturnsRule, {
       name: "async arrow returning Promise<unknown>",
     },
 
+    // Unions, parentheses and promises.
     {
       code: "function f(): string | unknown { return ''; }",
       errors: [unknownReturn({ column: 14, endColumn: 30 })],
@@ -177,6 +179,7 @@ ruleTester.run("no-unknown-returns", noUnknownReturnsRule, {
       name: "only the first Promise argument is inspected",
     },
 
+    // Aliases.
     {
       code: "type Output = unknown;\nfunction f(): Output { return 1; }",
       errors: [unknownReturn({ column: 14, line: 2 })],
@@ -248,6 +251,7 @@ ruleTester.run("no-unknown-returns", noUnknownReturnsRule, {
       name: "recursive alias still matches its unknown branch",
     },
 
+    // Scopes.
     {
       code: "{\n  type Output = unknown;\n  function f(): Output { return 1; }\n}",
       errors: [unknownReturn({ line: 3 })],

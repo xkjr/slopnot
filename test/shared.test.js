@@ -298,7 +298,7 @@ describe("functionParameterBindingName", () => {
   })
 
   it("returns the full pattern text when its annotation is null", () => {
-    // Current behavior: `null?.start` is undefined, so null is treated like no annotation.
+    // `null?.start` is undefined, so a null annotation behaves like a missing one.
     expect(
       functionParameterBindingName(
         { ...objectPattern, end: 8, typeAnnotation: null },
