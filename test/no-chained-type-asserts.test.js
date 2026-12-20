@@ -119,7 +119,6 @@ ruleTester.run("no-chained-type-asserts", noChainedTypeAssertsRule, {
     },
     {
       code: "const x = (a as Foo satisfies Bar) as Baz;",
-      // Current behavior: `satisfies` between two assertions breaks the chain.
       name: "satisfies between assertions",
     },
     {

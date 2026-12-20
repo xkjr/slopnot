@@ -1,7 +1,6 @@
 import { noKnownValueWideningRule } from "../plugins/no-known-value-widening.js"
 import { jsRuleTester, ruleTester, tsxRuleTester } from "./rule-tester.js"
 
-/** Build an expected `widening` error for a target kind and subject description. */
 function widening(target, subject, location = {}) {
   return { data: { subject, target }, messageId: "widening", ...location }
 }
@@ -21,7 +20,6 @@ const returned = (target, owner, location) =>
 
 ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
   invalid: [
-    // ---- Variable bindings -------------------------------------------------
     {
       code: "const x: unknown = 1;",
       errors: [
@@ -165,7 +163,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "nested scope binding",
     },
 
-    // ---- Widening target kinds --------------------------------------------
     {
       code: "const x: { [k: string]: number } = { a: 1 };",
       errors: [widening("open dictionary", "binding `x`")],
@@ -347,7 +344,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "shadowed Record alias resolves as generic container",
     },
 
-    // ---- Empty object exemption only applies to dictionary accumulators ----
     {
       code: "const x: unknown = {};",
       errors: [binding("x")],
@@ -359,7 +355,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "wrapped empty object into object",
     },
 
-    // ---- Reassignment of annotated bindings --------------------------------
     {
       code: "let x: unknown;\nx = 1;",
       errors: [binding("x", { column: 4, line: 2 })],
@@ -401,7 +396,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "reassignment with parenthesized literal",
     },
 
-    // ---- Class properties and accessors ------------------------------------
     {
       code: "class A { x: unknown = 1; }",
       errors: [widening("unknown", "property `x`", { column: 23, line: 1 })],
@@ -453,7 +447,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "class property with alias",
     },
 
-    // ---- Return statements and arrow bodies --------------------------------
     {
       code: "function f(): unknown { return 1; }",
       errors: [returned("unknown", "f", { column: 31, line: 1 })],
@@ -516,7 +509,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     },
     {
       code: "const o = { m(): unknown { return 1; } };",
-      // Current behavior: object-literal methods are not named, unlike class methods.
       errors: [returned("unknown", "anonymous function")],
       name: "object literal method is anonymous",
     },
@@ -561,7 +553,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "return through alias",
     },
 
-    // ---- Assertions ---------------------------------------------------------
     {
       code: "1 as unknown;",
       errors: [assertion("unknown", { column: 0, endColumn: 1, line: 1 })],
@@ -640,7 +631,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "binding and assertion both reported",
     },
 
-    // ---- Type-predicate call arguments -------------------------------------
     {
       code: "function isFoo(x: unknown): x is Foo { return true; }\nisFoo(1);",
       errors: [argument("x", "isFoo", { column: 6, endColumn: 7, line: 2 })],
@@ -683,7 +673,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     },
     {
       code: "const isFoo = ((x: unknown): x is Foo => true) as Guard;\nisFoo(1);",
-      // Current behavior: the call is tracked, but the wrapped function is not named after its variable.
       errors: [argument("x", "anonymous function")],
       name: "wrapped const arrow predicate",
     },
@@ -747,7 +736,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       errors: [argument("x", "isFoo")],
       name: "non-null predicate callee",
     },
-    // Informative argument evidence
     {
       code: "function isFoo(x: unknown): x is Foo { return true; }\nisFoo(v as Bar);",
       errors: [argument("x", "isFoo")],
@@ -865,7 +853,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     },
     {
       code: "interface E {}\ninterface E {}\nfunction isFoo(x: unknown): x is Foo { return true; }\nisFoo(v as E);",
-      // Current behavior: merged empty interfaces are ambiguous, so they count as informative.
       errors: [argument("x", "isFoo")],
       name: "merged empty interfaces are treated as informative",
     },
@@ -889,7 +876,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     },
   ],
   valid: [
-    // ---- Variable bindings: no evidence or no widening target --------------
     "const x = 1;",
     "const x: string = 'a';",
     "const x: number[] = [];",
@@ -987,7 +973,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "destructured property of a predicate is not the predicate",
     },
 
-    // ---- Non-widening targets ----------------------------------------------
     "const x: {} = {};",
     "const x: Record<'a', number> = { a: 1 };",
     "const x: Record<'a' | 'b', number> = { a: 1, b: 2 };",
@@ -1095,7 +1080,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       name: "self-recursive generic alias terminates",
     },
 
-    // ---- Empty object exemption for dictionary accumulators ----------------
     "const x: Record<string, number> = {};",
     "const x: { [k: string]: number } = {};",
     "const x: { [K in string]: number } = {};",
@@ -1115,7 +1099,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     "class A { x: Record<string, number> = {}; }",
     "function f(): Record<string, number> { return {}; }",
 
-    // ---- Reassignment -------------------------------------------------------
     { code: "let x;\nx = 1;", name: "unannotated binding" },
     { code: "let x: string;\nx = 1;", name: "annotated non-widening binding" },
     { code: "let x: unknown;\nx += 1;", name: "compound assignment" },
@@ -1136,7 +1119,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     },
     { code: "y = 1;\nlet x: unknown;", name: "unannotated global assignment" },
 
-    // ---- Class properties ---------------------------------------------------
     "class A { x = 1; }",
     "class A { x: unknown; }",
     "class A { declare x: unknown; }",
@@ -1145,7 +1127,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     "class A { x: unknown = a; }",
     "class A { accessor x: unknown; }",
 
-    // ---- Returns ------------------------------------------------------------
     "function f() { return 1; }",
     "function f(): string { return 'a'; }",
     "function f(): unknown { return; }",
@@ -1161,7 +1142,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     "class A { constructor() { return {}; } }",
     "return 1;",
 
-    // ---- Assertions ---------------------------------------------------------
     "a as unknown;",
     "f() as object;",
     "1 as const;",
@@ -1181,7 +1161,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
     "let a = 1;\na as unknown;",
     "a! as unknown;",
 
-    // ---- Type-predicate calls ----------------------------------------------
     { code: "isFoo(1);", name: "unknown function" },
     {
       code: "import { isFoo } from 'foo';\nisFoo(1);",
@@ -1275,7 +1254,6 @@ ruleTester.run("no-known-value-widening", noKnownValueWideningRule, {
       code: "const isFoo = (x: unknown): x is Foo => true;\nconst alias = isFoo;\nalias(1);",
       name: "aliased predicate is not followed",
     },
-    // Uninformative argument evidence
     {
       code: "function isFoo(x: unknown): x is Foo { return true; }\nisFoo(v);",
       name: "unresolved identifier argument",

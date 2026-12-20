@@ -58,7 +58,6 @@ ruleTester.run(
         errors: [unsafe("unknown", 1, 9, 1, 37)],
         name: "PropertyKey key",
       },
-      // Current behavior: finite key unions are still reported; only the value type is inspected.
       {
         code: 'type A = Record<"a" | "b", unknown>;',
         errors: [unsafe("unknown", 1, 9, 1, 35)],
@@ -956,7 +955,6 @@ ruleTester.run("no-unsafe-dict-type: suppression", noUnsafeDictionaryTypeRule, {
       errors: [unsafe("any", 1, 27, 1, 47)],
       name: "safe interface signature reports nested literal",
     },
-    // Current behavior: interface index signatures are not suppression ancestors, so both report.
     {
       code: "interface I { [k: string]: unknown | { [j: string]: any } }",
       errors: [unsafe("union", 1, 14, 1, 57), unsafe("any", 1, 37, 1, 57)],

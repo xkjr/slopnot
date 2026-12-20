@@ -6,7 +6,6 @@ const widened = (name = "x") => ({
   messageId: "widenThenAssert",
 })
 
-/** Each broad annotation must be reported when asserted back to `{ a: number }`. */
 const broadAnnotations = [
   "unknown",
   "any",
@@ -26,7 +25,6 @@ const broadAnnotations = [
   "{ readonly [key: string | symbol]: unknown }",
 ]
 
-/** Annotations that are not broad, so the binding is never a widening. */
 const nonBroadAnnotations = [
   "string",
   "{}",
@@ -56,7 +54,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: `broad annotation ${type}`,
     })),
 
-    // Report location and message data.
     {
       code: 'const value: unknown = "a";\nconst y = value as string;',
       errors: [
@@ -91,7 +88,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "assertion in a later declarator of the same declaration",
     },
 
-    // Widening through the initializer assertion.
     {
       code: 'const x = "a" as unknown;\nconst y = x as string;',
       errors: [widened()],
@@ -130,12 +126,9 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
     {
       code: 'const x: string = "a" as unknown;\nconst y = x as "a";',
       errors: [widened()],
-      // Current behavior: a broad initializer assertion makes the binding broad
-      // even when the declared annotation is narrow.
       name: "narrow annotation over broad initializer assertion",
     },
 
-    // Evidence kinds.
     {
       code: "const x: unknown = `a`;\nconst y = x as string;",
       errors: [widened()],
@@ -214,8 +207,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
     {
       code: "let s: string = load();\ns = other();\nconst x: unknown = s;\nconst y = x as string;",
       errors: [widened()],
-      // Current behavior: annotated evidence bindings are trusted regardless of
-      // declaration kind or reassignment.
       name: "annotated reassigned let evidence",
     },
     {
@@ -264,7 +255,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "destructured const takes evidence from its own property",
     },
 
-    // Top kind accepts any non-broad asserted type.
     {
       code: 'const x: unknown = "a";\nconst y = x as Foo;',
       errors: [widened()],
@@ -276,7 +266,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "top kind with a union",
     },
 
-    // Object kind: definitely-object asserted types.
     ...[
       "number[]",
       "[number]",
@@ -293,7 +282,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: `object kind asserted to ${type}`,
     })),
 
-    // Record kind: definitely narrower record types.
     ...[
       "{ a: number }",
       "{ [key: string]: unknown; a: number }",
@@ -309,7 +297,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: `record kind asserted to ${type}`,
     })),
 
-    // Shadowing and scope resolution.
     {
       code: 'const x = 1;\n{\n  const x: unknown = "a";\n  const y = x as string;\n}',
       errors: [widened()],
@@ -327,7 +314,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: `non-broad annotation ${type}`,
     })),
 
-    // Binding shape.
     {
       code: 'let x: unknown = "a";\nconst y = x as string;',
       name: "let binding",
@@ -369,7 +355,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "satisfies is not an assertion",
     },
 
-    // Missing evidence.
     {
       code: "const x: unknown = load();\nconst y = x as string;",
       name: "call initializer",
@@ -439,7 +424,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "self-referential binding",
     },
 
-    // Cross-function boundaries.
     {
       code: 'const s = "a";\nfunction f() {\n  const x: unknown = s;\n  return x as string;\n}',
       name: "const evidence from an outer function scope",
@@ -465,7 +449,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "assertion in parameter default belongs to the function",
     },
 
-    // Declaration order.
     {
       code: 'const y = x as string;\nconst x: unknown = "a";',
       name: "assertion before declaration",
@@ -475,7 +458,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: "assertion inside own initializer",
     },
 
-    // Asserted type is broad or not narrower.
     ...[
       "unknown",
       "any",
@@ -518,7 +500,6 @@ ruleTester.run("no-wide-then-assert", noWidenThenAssertRule, {
       name: `record kind asserted to ${type}`,
     })),
 
-    // Shadowing and scope resolution.
     {
       code: 'const x: unknown = "a";\nfunction f(x: string) {\n  return x as "a";\n}',
       name: "parameter shadows broad binding",

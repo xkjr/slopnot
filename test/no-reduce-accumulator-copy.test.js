@@ -73,7 +73,6 @@ ruleTester.run("no-reduce-accumulator-copy", noReduceAccumulatorCopyRule, {
       errors: [error],
     },
     { code: "xs['reduce']((acc, x) => acc.concat(x), []);", errors: [error] },
-    // Current behavior: a reassigned accumulator parameter still counts as the accumulator.
     {
       code: "xs.reduce((acc, x) => { acc = []; return acc.concat(x); }, []);",
       errors: [error],

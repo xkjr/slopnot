@@ -9,7 +9,6 @@ const objectParameter = (parameter, location = {}) => ({
 
 ruleTester.run("no-object-params", noObjectParamsRule, {
   invalid: [
-    // Every function-like visitor.
     {
       code: "const f = (value: object) => value;",
       errors: [
@@ -113,7 +112,6 @@ ruleTester.run("no-object-params", noObjectParamsRule, {
       name: "function type annotation on variable",
     },
 
-    // Parameter shapes.
     {
       code: "function f(...values: object) {}",
       errors: [objectParameter("values")],
@@ -173,7 +171,6 @@ ruleTester.run("no-object-params", noObjectParamsRule, {
       name: "optional parameter",
     },
 
-    // Unions and parentheses.
     {
       code: "function f(value: string | object) {}",
       errors: [objectParameter("value", { column: 18, endColumn: 33 })],
@@ -190,7 +187,6 @@ ruleTester.run("no-object-params", noObjectParamsRule, {
       name: "nested parenthesized union",
     },
 
-    // Aliases.
     {
       code: "type Input = object;\nfunction f(value: Input) {}",
       errors: [objectParameter("value", { column: 18, line: 2 })],
@@ -262,7 +258,6 @@ ruleTester.run("no-object-params", noObjectParamsRule, {
       name: "recursive alias still matches its object branch",
     },
 
-    // Scopes.
     {
       code: "{\n  type Input = object;\n  function f(value: Input) {}\n}",
       errors: [objectParameter("value", { line: 3 })],
