@@ -75,6 +75,9 @@ const config = {
     "vitest",
   ],
   rules: {
+    "anti-slop/no-instanceof": "error",
+    "anti-slop/require-use-effect-arguments": "error",
+    "anti-slop/no-array-filter-map": "error",
     "@typescript-eslint/array-type": [
       "error",
       {
@@ -240,7 +243,6 @@ const config = {
     "preserve-caught-error": "error",
     "promise/no-multiple-resolved": "error",
     "promise/no-return-in-finally": "error",
-    "anti-slop/no-array-filter-map": "error",
     "react/button-has-type": "error",
     "react/checked-requires-onchange-or-readonly": "error",
     "react/display-name": "error",
