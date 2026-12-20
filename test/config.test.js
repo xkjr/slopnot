@@ -27,7 +27,7 @@ describe("index.js config", () => {
   })
 
   it("is the package entry point", async () => {
-    const module = await import("peec-anti-slop")
+    const module = await import("anti-slop")
     expect(module.default).toBe(config)
   })
 

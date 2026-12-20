@@ -1,9 +1,11 @@
 {
-  "name": "peec-anti-slop",
+  "name": "anti-slop",
   "version": "1.0.0",
   "description": "Anti-slop Oxlint plugin",
   "files": [
-    "index.js"
+    "index.js",
+    "plugins",
+    "shared"
   ],
   "type": "module",
   "main": "./index.js",
@@ -24,6 +26,7 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
+    "eslint-plugin-no-only-tests": "^3.4.0",
     "eslint-plugin-perfectionist": "^5.14.0",
     "oxlint": ">=1.0.0"
   }
