@@ -4,10 +4,8 @@
   "workspaces": {
     "": {
       "name": "oxlint-config-generic",
-      "dependencies": {
-        "eslint-plugin-no-only-tests": "^3.4.0",
-      },
       "devDependencies": {
+        "eslint-plugin-no-only-tests": "^3.4.0",
         "eslint-plugin-perfectionist": "^5.14.0",
         "oxfmt": "^0.83.0",
         "oxlint": "^1.98.0",
