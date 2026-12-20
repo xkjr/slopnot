@@ -1,3 +1,14 @@
-import config from "./oxlintrc.json" with { type: "json" };
+/** @satisfies {import('oxlint').OxlintConfig} */
+const config = {
+  categories: {
+    correctness: "error",
+    suspicious: "warn",
+  },
+  env: {
+    es2022: true,
+    node: true,
+  },
+  rules: {},
+};
 
 export default config;
