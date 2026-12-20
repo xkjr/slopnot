@@ -1,15 +1,15 @@
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js";
+import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
 
 const resolvesToUnknown = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
     if (resolved.type === "TSUnknownKeyword") {
-      return true;
+      return true
     }
     if (resolved.type === "TSParenthesizedType") {
-      return matches(resolved.typeAnnotation);
+      return matches(resolved.typeAnnotation)
     }
     if (resolved.type === "TSUnionType") {
-      return resolved.types.some(matches);
+      return resolved.types.some(matches)
     }
     if (
       resolved.type !== "TSTypeReference" ||
@@ -17,26 +17,26 @@ const resolvesToUnknown = (type, environment) =>
       (resolved.typeName.name !== "Promise" &&
         resolved.typeName.name !== "PromiseLike")
     ) {
-      return false;
+      return false
     }
-    const value = resolved.typeArguments?.params[0];
-    return value !== undefined && matches(value);
-  });
+    const value = resolved.typeArguments?.params[0]
+    return value !== undefined && matches(value)
+  })
 
 /** Ban function contracts that return unknown instead of a parsed domain type. */
 export const noUnknownReturnsRule = {
   createOnce(context) {
     const check = (type, environment) => {
       if (resolvesToUnknown(type, environment)) {
-        context.report({ messageId: "unknownReturn", node: type });
+        context.report({ messageId: "unknownReturn", node: type })
       }
-    };
+    }
     return withTypeBindings(context, (defer) => {
       const checkReturnType = (node) => {
         if (node.returnType) {
-          defer(check, node.returnType.typeAnnotation);
+          defer(check, node.returnType.typeAnnotation)
         }
-      };
+      }
       return {
         ArrowFunctionExpression: checkReturnType,
         FunctionDeclaration: checkReturnType,
@@ -48,8 +48,8 @@ export const noUnknownReturnsRule = {
         TSEmptyBodyFunctionExpression: checkReturnType,
         TSFunctionType: checkReturnType,
         TSMethodSignature: checkReturnType,
-      };
-    });
+      }
+    })
   },
   meta: {
     docs: {
@@ -62,4 +62,4 @@ export const noUnknownReturnsRule = {
     },
     type: "problem",
   },
-};
+}

@@ -1,17 +1,17 @@
 export const requireUseEffectArgumentsRule = {
   create(context) {
-    const useEffectNames = new Set();
+    const useEffectNames = new Set()
     return {
       CallExpression(node) {
-        let name = null;
+        let name = null
         if (node.callee.type === "Identifier") {
-          name = node.callee.name;
+          name = node.callee.name
         } else if (node.callee.type === "MemberExpression") {
-          const object = node.callee.object;
-          const property = node.callee.property;
+          const object = node.callee.object
+          const property = node.callee.property
 
           if (object.type === "Identifier" && property.type === "Identifier") {
-            name = `${object.name}.${property.name}`;
+            name = `${object.name}.${property.name}`
           }
         }
 
@@ -19,7 +19,7 @@ export const requireUseEffectArgumentsRule = {
           context.report({
             message: `${name} must be called with a second argument (dependency array).`,
             node,
-          });
+          })
         }
       },
 
@@ -30,18 +30,18 @@ export const requireUseEffectArgumentsRule = {
               specifier.type === "ImportSpecifier" &&
               specifier.imported.name === "useEffect"
             ) {
-              useEffectNames.add(specifier.local.name);
+              useEffectNames.add(specifier.local.name)
             } else if (specifier.type === "ImportDefaultSpecifier") {
-              useEffectNames.add(`${specifier.local.name}.useEffect`);
+              useEffectNames.add(`${specifier.local.name}.useEffect`)
             }
           }
         }
       },
-    };
+    }
   },
   meta: {
     fixable: false,
     hasSuggestions: false,
     type: "problem",
   },
-};
+}

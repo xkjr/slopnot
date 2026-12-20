@@ -11,14 +11,14 @@ export const noInstanceofRule = {
             (node.right.name.endsWith("Error") ||
               node.right.name.endsWith("Exception"))
           ) {
-            return;
+            return
           }
           context.report({
             message: 'The "instanceof" operator is not allowed.',
             node,
-          });
+          })
         }
       },
-    };
+    }
   },
-};
+}

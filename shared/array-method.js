@@ -1,4 +1,4 @@
-import { resolveVariable } from "./resolve.js";
+import { resolveVariable } from "./resolve.js"
 
 /** Unwrap syntax-only wrappers when inspecting array methods and accumulator references. */
 export function unwrapArrayExpression(node) {
@@ -10,65 +10,65 @@ export function unwrapArrayExpression(node) {
     node.type === "TSNonNullExpression" ||
     node.type === "TSSatisfiesExpression"
   ) {
-    node = node.expression;
+    node = node.expression
   }
-  return node;
+  return node
 }
 
 /** Resolve a local binding by scope, not by identifier spelling. */
 export function resolveArrayBinding(sourceCode, node) {
-  node = unwrapArrayExpression(node);
+  node = unwrapArrayExpression(node)
   if (node.type !== "Identifier") {
-    return null;
+    return null
   }
-  return resolveVariable(sourceCode, node);
+  return resolveVariable(sourceCode, node)
 }
 
 /** Read static method names, including computed string literals, without evaluating expressions. */
 export function arrayMethodTarget(node) {
-  node = unwrapArrayExpression(node);
+  node = unwrapArrayExpression(node)
   if (node.type !== "MemberExpression") {
-    return null;
+    return null
   }
-  const property = node.property;
+  const property = node.property
   if (!node.computed && property.type === "Identifier") {
-    return { name: property.name, object: node.object };
+    return { name: property.name, object: node.object }
   }
   if (
     node.computed &&
     property.type === "Literal" &&
     typeof property.value === "string"
   ) {
-    return { name: property.value, object: node.object };
+    return { name: property.value, object: node.object }
   }
-  return null;
+  return null
 }
 
 function isArrayAnnotation(type) {
   if (type.type === "TSArrayType" || type.type === "TSTupleType") {
-    return true;
+    return true
   }
   if (type.type === "TSParenthesizedType") {
-    return isArrayAnnotation(type.typeAnnotation);
+    return isArrayAnnotation(type.typeAnnotation)
   }
   if (type.type === "TSTypeOperator" && type.operator === "readonly") {
-    return isArrayAnnotation(type.typeAnnotation);
+    return isArrayAnnotation(type.typeAnnotation)
   }
   return (
     type.type === "TSTypeReference" &&
     type.typeName.type === "Identifier" &&
     (type.typeName.name === "Array" || type.typeName.name === "ReadonlyArray")
-  );
+  )
 }
 
 /** Recognize local array evidence; unknown receivers and iterator pipelines are deliberately excluded. */
 export function isKnownArrayExpression(sourceCode, node, visited = new Set()) {
-  node = unwrapArrayExpression(node);
+  node = unwrapArrayExpression(node)
   if (node.type === "ArrayExpression") {
-    return true;
+    return true
   }
   if (node.type === "CallExpression") {
-    const method = arrayMethodTarget(node.callee);
+    const method = arrayMethodTarget(node.callee)
     return (
       method !== null &&
       [
@@ -82,27 +82,27 @@ export function isKnownArrayExpression(sourceCode, node, visited = new Set()) {
         "toSpliced",
       ].includes(method.name) &&
       isKnownArrayExpression(sourceCode, method.object, visited)
-    );
+    )
   }
   if (node.type !== "Identifier") {
-    return false;
+    return false
   }
-  const variable = resolveArrayBinding(sourceCode, node);
+  const variable = resolveArrayBinding(sourceCode, node)
   if (variable === null || visited.has(variable)) {
-    return false;
+    return false
   }
-  visited.add(variable);
+  visited.add(variable)
   if (
     variable.references.some(
-      (reference) => reference.isWrite() && !reference.init,
+      (reference) => reference.isWrite() && !reference.init
     )
   ) {
-    return false;
+    return false
   }
   for (const identifier of variable.identifiers) {
-    const annotation = identifier.typeAnnotation?.typeAnnotation;
+    const annotation = identifier.typeAnnotation?.typeAnnotation
     if (annotation !== undefined) {
-      return isArrayAnnotation(annotation);
+      return isArrayAnnotation(annotation)
     }
   }
   for (const definition of variable.defs) {
@@ -114,8 +114,8 @@ export function isKnownArrayExpression(sourceCode, node, visited = new Set()) {
       definition.node.parent.type === "VariableDeclaration" &&
       definition.node.parent.kind === "const"
     ) {
-      return isKnownArrayExpression(sourceCode, definition.node.init, visited);
+      return isKnownArrayExpression(sourceCode, definition.node.init, visited)
     }
   }
-  return false;
+  return false
 }

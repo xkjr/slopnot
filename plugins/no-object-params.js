@@ -1,47 +1,47 @@
 import {
   functionParameterBindingName,
   functionParameterTypeAnnotation,
-} from "../shared/func-params.js";
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js";
+} from "../shared/func-params.js"
+import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
 
 const resolvesToObject = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
     if (resolved.type === "TSObjectKeyword") {
-      return true;
+      return true
     }
     if (resolved.type === "TSParenthesizedType") {
-      return matches(resolved.typeAnnotation);
+      return matches(resolved.typeAnnotation)
     }
-    return resolved.type === "TSUnionType" && resolved.types.some(matches);
-  });
+    return resolved.type === "TSUnionType" && resolved.types.some(matches)
+  })
 
 /** Ban the broad object type on function inputs, including local aliases to object. */
 export const noObjectParamsRule = {
   createOnce(context) {
     const checkParameter = (parameter, environment) => {
-      const type = functionParameterTypeAnnotation(parameter).typeAnnotation;
+      const type = functionParameterTypeAnnotation(parameter).typeAnnotation
       if (resolvesToObject(type, environment)) {
         context.report({
           data: {
             parameter: functionParameterBindingName(
               parameter,
-              context.sourceCode,
+              context.sourceCode
             ),
           },
           messageId: "objectParameter",
           node: type,
-        });
+        })
       }
-    };
+    }
 
     return withTypeBindings(context, (defer) => {
       const checkParameters = (node) => {
         for (const parameter of node.params) {
           if (functionParameterTypeAnnotation(parameter)) {
-            defer(checkParameter, parameter);
+            defer(checkParameter, parameter)
           }
         }
-      };
+      }
       return {
         ArrowFunctionExpression: checkParameters,
         FunctionDeclaration: checkParameters,
@@ -53,8 +53,8 @@ export const noObjectParamsRule = {
         TSEmptyBodyFunctionExpression: checkParameters,
         TSFunctionType: checkParameters,
         TSMethodSignature: checkParameters,
-      };
-    });
+      }
+    })
   },
   meta: {
     docs: {
@@ -67,4 +67,4 @@ export const noObjectParamsRule = {
     },
     type: "problem",
   },
-};
+}

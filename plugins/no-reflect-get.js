@@ -1,4 +1,4 @@
-import { isGlobalReflectMethodCall } from "../shared/reflect-method.js";
+import { isGlobalReflectMethodCall } from "../shared/reflect-method.js"
 
 /** Ban Reflect.get, which bypasses ordinary property access and useful type evidence. */
 export const noReflectGetRule = {
@@ -9,13 +9,13 @@ export const noReflectGetRule = {
           node.callee.type === "Super" ||
           node.callee.type === "V8IntrinsicExpression"
         ) {
-          return;
+          return
         }
         if (isGlobalReflectMethodCall(context.sourceCode, node.callee, "get")) {
-          context.report({ messageId: "reflectGet", node });
+          context.report({ messageId: "reflectGet", node })
         }
       },
-    };
+    }
   },
   meta: {
     docs: {
@@ -28,4 +28,4 @@ export const noReflectGetRule = {
     },
     type: "problem",
   },
-};
+}

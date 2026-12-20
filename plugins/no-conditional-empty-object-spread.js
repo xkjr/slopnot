@@ -1,16 +1,16 @@
-import { unwrapExpressionParentheses } from "../shared/unwrap-expression.js";
+import { unwrapExpressionParentheses } from "../shared/unwrap-expression.js"
 
 function isEmptyObjectExpression(node) {
-  return node.type === "ObjectExpression" && node.properties.length === 0;
+  return node.type === "ObjectExpression" && node.properties.length === 0
 }
 
 function isConditionalEmptyObjectSpread(node) {
-  const conditional = unwrapExpressionParentheses(node);
+  const conditional = unwrapExpressionParentheses(node)
   return (
     conditional.type === "ConditionalExpression" &&
     (isEmptyObjectExpression(conditional.consequent) ||
       isEmptyObjectExpression(conditional.alternate))
-  );
+  )
 }
 
 /** Ban conditional empty-object spreads without changing their omission semantics. */
@@ -19,14 +19,14 @@ export const noConditionalEmptyObjectSpreadRule = {
     return {
       SpreadElement(node) {
         if (node.parent.type !== "ObjectExpression") {
-          return;
+          return
         }
 
         if (isConditionalEmptyObjectSpread(node.argument)) {
-          context.report({ messageId: "avoid", node });
+          context.report({ messageId: "avoid", node })
         }
       },
-    };
+    }
   },
   meta: {
     docs: {
@@ -39,4 +39,4 @@ export const noConditionalEmptyObjectSpreadRule = {
     },
     type: "suggestion",
   },
-};
+}

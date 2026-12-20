@@ -1,4 +1,4 @@
-import { isGlobalReflectMethodCall } from "../shared/reflect-method.js";
+import { isGlobalReflectMethodCall } from "../shared/reflect-method.js"
 
 /** Ban Reflect.apply, which bypasses ordinary typed function calls. */
 export const noReflectApplyRule = {
@@ -9,15 +9,15 @@ export const noReflectApplyRule = {
           node.callee.type === "Super" ||
           node.callee.type === "V8IntrinsicExpression"
         ) {
-          return;
+          return
         }
         if (
           isGlobalReflectMethodCall(context.sourceCode, node.callee, "apply")
         ) {
-          context.report({ messageId: "reflectApply", node });
+          context.report({ messageId: "reflectApply", node })
         }
       },
-    };
+    }
   },
   meta: {
     docs: {
@@ -30,4 +30,4 @@ export const noReflectApplyRule = {
     },
     type: "problem",
   },
-};
+}

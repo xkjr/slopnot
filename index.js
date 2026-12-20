@@ -331,6 +331,6 @@ const config = {
     "use-isnan": "error",
     "valid-typeof": "error",
   },
-};
+}
 
-export default config;
+export default config

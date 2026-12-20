@@ -1,7 +1,7 @@
 export function unwrapExpressionParentheses(expression) {
-  let current = expression;
+  let current = expression
   while (current.type === "ParenthesizedExpression") {
-    current = current.expression;
+    current = current.expression
   }
-  return current;
+  return current
 }

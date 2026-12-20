@@ -1,14 +1,14 @@
-import { resolveVariable } from "./resolve.js";
+import { resolveVariable } from "./resolve.js"
 
 function isGlobalReflect(sourceCode, expression) {
   if (expression.type !== "Identifier" || expression.name !== "Reflect") {
-    return false;
+    return false
   }
   if (sourceCode.isGlobalReference(expression)) {
-    return true;
+    return true
   }
-  const variable = resolveVariable(sourceCode, expression);
-  return variable === null || variable.defs.length === 0;
+  const variable = resolveVariable(sourceCode, expression)
+  return variable === null || variable.defs.length === 0
 }
 
 /** Reports whether a call target names one method on the global Reflect object. */
@@ -18,13 +18,13 @@ export function isGlobalReflectMethodCall(sourceCode, callee, methodName) {
     !("object" in callee) ||
     !("computed" in callee)
   ) {
-    return false;
+    return false
   }
   if (!isGlobalReflect(sourceCode, callee.object)) {
-    return false;
+    return false
   }
-  const property = callee.property;
+  const property = callee.property
   return callee.computed
     ? property.type === "Literal" && property.value === methodName
-    : property.type === "Identifier" && property.name === methodName;
+    : property.type === "Identifier" && property.name === methodName
 }

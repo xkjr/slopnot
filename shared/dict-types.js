@@ -2,7 +2,7 @@ import {
   typeArgumentSubstitutions,
   visibleTypeAlias,
   visibleTypeBinding,
-} from "./type-alias.js";
+} from "./type-alias.js"
 
 const BUILT_INS = new Set([
   "Record",
@@ -13,38 +13,38 @@ const BUILT_INS = new Set([
   "Omit",
   "PropertyKey",
   "NonNullable",
-]);
+])
 const TRANSPARENT_WRAPPERS = new Set([
   "Readonly",
   "Partial",
   "Required",
   "NonNullable",
-]);
+])
 
 function typeReferenceName(type) {
-  return type.typeName.type === "Identifier" ? type.typeName.name : null;
+  return type.typeName.type === "Identifier" ? type.typeName.name : null
 }
 
 function isBuiltIn(name, use, environment) {
   return (
     BUILT_INS.has(name) &&
     visibleTypeBinding(name, use, environment) === undefined
-  );
+  )
 }
 
 function unwrapTransparentType(type) {
-  let current = type;
+  let current = type
   while (
     current.type === "TSParenthesizedType" ||
     (current.type === "TSTypeOperator" && current.operator === "readonly")
   ) {
-    current = current.typeAnnotation;
+    current = current.typeAnnotation
   }
-  return current;
+  return current
 }
 
 function isNeverType(type) {
-  return unwrapTransparentType(type).type === "TSNeverKeyword";
+  return unwrapTransparentType(type).type === "TSNeverKeyword"
 }
 
 function isEffectivelyEmptyMember(member) {
@@ -54,13 +54,13 @@ function isEffectivelyEmptyMember(member) {
     member.typeAnnotation !== null &&
     member.typeAnnotation !== undefined &&
     isNeverType(member.typeAnnotation.typeAnnotation)
-  );
+  )
 }
 
 function isEffectivelyEmptyTypeLiteral(type) {
   return (
     type.members.length === 0 || type.members.every(isEffectivelyEmptyMember)
-  );
+  )
 }
 
 function isEffectivelyEmptyInterface(type) {
@@ -68,25 +68,25 @@ function isEffectivelyEmptyInterface(type) {
     type.extends.length === 0 &&
     (type.body.body.length === 0 ||
       type.body.body.every(isEffectivelyEmptyMember))
-  );
+  )
 }
 
 function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
-  const unwrapped = unwrapTransparentType(type);
+  const unwrapped = unwrapTransparentType(type)
   if (unwrapped.type === "TSUnknownKeyword") {
-    return "unknown";
+    return "unknown"
   }
   if (unwrapped.type === "TSAnyKeyword") {
-    return "any";
+    return "any"
   }
   if (unwrapped.type === "TSObjectKeyword") {
-    return "object";
+    return "object"
   }
   if (
     unwrapped.type === "TSTypeLiteral" &&
     isEffectivelyEmptyTypeLiteral(unwrapped)
   ) {
-    return "empty-object";
+    return "empty-object"
   }
   if (unwrapped.type === "TSUnionType") {
     return unwrapped.types.some(
@@ -95,158 +95,153 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
           member,
           environment,
           substitutions,
-          resolvingAliases,
-        ) !== null,
+          resolvingAliases
+        ) !== null
     )
       ? "union"
-      : null;
+      : null
   }
   if (unwrapped.type === "TSIntersectionType") {
     const unsafeMembers = unwrapped.types.map((member) =>
-      unsafeDirectValue(member, environment, substitutions, resolvingAliases),
-    );
+      unsafeDirectValue(member, environment, substitutions, resolvingAliases)
+    )
     if (unsafeMembers.includes("any")) {
-      return "any";
+      return "any"
     }
     return unsafeMembers.length > 0 &&
       unsafeMembers.every((member) => member !== null)
       ? unsafeMembers[0]
-      : null;
+      : null
   }
   if (unwrapped.type !== "TSTypeReference") {
-    return null;
+    return null
   }
-  const name = typeReferenceName(unwrapped);
+  const name = typeReferenceName(unwrapped)
   if (name === null) {
-    return null;
+    return null
   }
   if (
     TRANSPARENT_WRAPPERS.has(name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
-    const wrapped = unwrapped.typeArguments?.params[0];
+    const wrapped = unwrapped.typeArguments?.params[0]
     return wrapped === undefined
       ? null
-      : unsafeDirectValue(
-          wrapped,
-          environment,
-          substitutions,
-          resolvingAliases,
-        );
+      : unsafeDirectValue(wrapped, environment, substitutions, resolvingAliases)
   }
-  const substitution = substitutions.get(name);
+  const substitution = substitutions.get(name)
   if (substitution !== undefined) {
     return unsafeDirectValue(
       substitution.type,
       environment,
       substitution.substitutions,
-      resolvingAliases,
-    );
+      resolvingAliases
+    )
   }
-  const declaration = visibleTypeBinding(name, unwrapped, environment);
+  const declaration = visibleTypeBinding(name, unwrapped, environment)
   if (declaration?.type === "TSInterfaceDeclaration") {
-    return isEffectivelyEmptyInterface(declaration) ? "empty-object" : null;
+    return isEffectivelyEmptyInterface(declaration) ? "empty-object" : null
   }
   if (
     declaration?.type !== "TSTypeAliasDeclaration" ||
     resolvingAliases.has(name)
   ) {
-    return null;
+    return null
   }
   const nextSubstitutions = typeArgumentSubstitutions(
     declaration,
     unwrapped,
-    substitutions,
-  );
+    substitutions
+  )
   if (nextSubstitutions === null) {
-    return null;
+    return null
   }
-  const nextResolving = new Set(resolvingAliases);
-  nextResolving.add(name);
+  const nextResolving = new Set(resolvingAliases)
+  nextResolving.add(name)
   return unsafeDirectValue(
     declaration.typeAnnotation,
     environment,
     nextSubstitutions,
-    nextResolving,
-  );
+    nextResolving
+  )
 }
 
 function dictionaryValueTypes(
   type,
   environment,
   substitutions,
-  resolvingAliases,
+  resolvingAliases
 ) {
-  const unwrapped = unwrapTransparentType(type);
+  const unwrapped = unwrapTransparentType(type)
 
   if (unwrapped.type === "TSTypeLiteral") {
     return unwrapped.members.flatMap((member) =>
       member.type === "TSIndexSignature" && member.typeAnnotation !== null
         ? [{ substitutions, type: member.typeAnnotation.typeAnnotation }]
-        : [],
-    );
+        : []
+    )
   }
 
   if (unwrapped.type === "TSMappedType") {
     return unwrapped.typeAnnotation === null
       ? []
-      : [{ substitutions, type: unwrapped.typeAnnotation }];
+      : [{ substitutions, type: unwrapped.typeAnnotation }]
   }
 
   if (unwrapped.type !== "TSTypeReference") {
-    return [];
+    return []
   }
-  const name = typeReferenceName(unwrapped);
+  const name = typeReferenceName(unwrapped)
   if (name === null) {
-    return [];
+    return []
   }
 
-  const substitution = substitutions.get(name);
+  const substitution = substitutions.get(name)
   if (substitution !== undefined) {
     return dictionaryValueTypes(
       substitution.type,
       environment,
       substitution.substitutions,
-      resolvingAliases,
-    );
+      resolvingAliases
+    )
   }
 
   if (
     TRANSPARENT_WRAPPERS.has(name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
-    const wrapped = unwrapped.typeArguments?.params[0];
+    const wrapped = unwrapped.typeArguments?.params[0]
     return wrapped === undefined
       ? []
       : dictionaryValueTypes(
           wrapped,
           environment,
           substitutions,
-          resolvingAliases,
-        );
+          resolvingAliases
+        )
   }
 
   if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
-    const value = unwrapped.typeArguments?.params[1] ?? null;
-    return value === null ? [] : [{ substitutions, type: value }];
+    const value = unwrapped.typeArguments?.params[1] ?? null
+    return value === null ? [] : [{ substitutions, type: value }]
   }
 
   if (
     (name === "Pick" || name === "Omit") &&
     isBuiltIn(name, unwrapped, environment)
   ) {
-    const source = unwrapped.typeArguments?.params[0];
+    const source = unwrapped.typeArguments?.params[0]
     return source === undefined
       ? []
       : dictionaryValueTypes(
           source,
           environment,
           substitutions,
-          resolvingAliases,
-        );
+          resolvingAliases
+        )
   }
 
-  const declaration = visibleTypeBinding(name, unwrapped, environment);
+  const declaration = visibleTypeBinding(name, unwrapped, environment)
   if (
     declaration?.type === "TSInterfaceDeclaration" &&
     declaration.typeParameters?.params.length
@@ -254,44 +249,44 @@ function dictionaryValueTypes(
     const bindings = typeArgumentSubstitutions(
       declaration,
       unwrapped,
-      substitutions,
-    );
+      substitutions
+    )
     if (bindings === null) {
-      return [];
+      return []
     }
     // Concrete unsafe signatures already report at the interface declaration.
     return declaration.body.body.flatMap((member) => {
       if (member.type !== "TSIndexSignature" || !member.typeAnnotation) {
-        return [];
+        return []
       }
-      const value = member.typeAnnotation.typeAnnotation;
+      const value = member.typeAnnotation.typeAnnotation
       return classifyUnsafeDictionaryValue(value, environment) === null
         ? [{ substitutions: bindings, type: value }]
-        : [];
-    });
+        : []
+    })
   }
   if (
     declaration?.type !== "TSTypeAliasDeclaration" ||
     resolvingAliases.has(name)
   ) {
-    return [];
+    return []
   }
   const nextSubstitutions = typeArgumentSubstitutions(
     declaration,
     unwrapped,
-    substitutions,
-  );
+    substitutions
+  )
   if (nextSubstitutions === null) {
-    return [];
+    return []
   }
-  const nextResolving = new Set(resolvingAliases);
-  nextResolving.add(name);
+  const nextResolving = new Set(resolvingAliases)
+  nextResolving.add(name)
   return dictionaryValueTypes(
     declaration.typeAnnotation,
     environment,
     nextSubstitutions,
-    nextResolving,
-  );
+    nextResolving
+  )
 }
 
 export function classifyUnsafeDictionaryValue(valueType, environment) {
@@ -299,11 +294,11 @@ export function classifyUnsafeDictionaryValue(valueType, environment) {
     valueType,
     environment,
     new Map(),
-    new Set(),
-  );
+    new Set()
+  )
   return unsafeValue === null
     ? null
-    : { kind: "unsafe-dictionary", unsafeValue };
+    : { kind: "unsafe-dictionary", unsafeValue }
 }
 
 export function classifyUnsafeDictionary(type, environment) {
@@ -311,72 +306,68 @@ export function classifyUnsafeDictionary(type, environment) {
     type,
     environment,
     new Map(),
-    new Set(),
+    new Set()
   )) {
     const unsafeValue = unsafeDirectValue(
       valueType.type,
       environment,
       valueType.substitutions,
-      new Set(),
-    );
+      new Set()
+    )
     if (unsafeValue !== null) {
-      return { kind: "unsafe-dictionary", unsafeValue };
+      return { kind: "unsafe-dictionary", unsafeValue }
     }
   }
-  return null;
+  return null
 }
 
 export function classifyWideningTarget(type, environment) {
-  const unwrapped = unwrapTransparentType(type);
+  const unwrapped = unwrapTransparentType(type)
   if (unwrapped.type === "TSUnknownKeyword") {
-    return { kind: "unknown" };
+    return { kind: "unknown" }
   }
   if (unwrapped.type === "TSObjectKeyword") {
-    return { kind: "object" };
+    return { kind: "object" }
   }
   if (unwrapped.type === "TSTypeLiteral") {
     return unwrapped.members.some(
-      (member) => member.type === "TSIndexSignature",
+      (member) => member.type === "TSIndexSignature"
     )
       ? { kind: "open dictionary" }
       : unwrapped.members.length > 0
         ? { kind: "anonymous object" }
-        : null;
+        : null
   }
   if (unwrapped.type === "TSMappedType") {
-    return { kind: "open dictionary" };
+    return { kind: "open dictionary" }
   }
   if (unwrapped.type !== "TSTypeReference") {
-    return null;
+    return null
   }
-  const name = typeReferenceName(unwrapped);
+  const name = typeReferenceName(unwrapped)
   if (name === null) {
-    return null;
+    return null
   }
   if (
     TRANSPARENT_WRAPPERS.has(name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
-    const wrapped = unwrapped.typeArguments?.params[0];
+    const wrapped = unwrapped.typeArguments?.params[0]
     return wrapped === undefined
       ? null
-      : classifyWideningTarget(wrapped, environment);
+      : classifyWideningTarget(wrapped, environment)
   }
   if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
     return hasBroadRecordKey(unwrapped, environment, new Map())
       ? { kind: "open dictionary" }
-      : null;
+      : null
   }
-  const alias = visibleTypeAlias(name, unwrapped, environment);
+  const alias = visibleTypeAlias(name, unwrapped, environment)
   if (alias === null) {
-    return null;
+    return null
   }
   if ((alias.typeParameters?.params.length ?? 0) > 0) {
-    const substitutions = typeArgumentSubstitutions(
-      alias,
-      unwrapped,
-      new Map(),
-    );
+    const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map())
     const resolved =
       substitutions === null
         ? null
@@ -384,183 +375,183 @@ export function classifyWideningTarget(type, environment) {
             alias.typeAnnotation,
             environment,
             substitutions,
-            new Set([name]),
-          );
+            new Set([name])
+          )
     return resolved?.kind === "open dictionary"
       ? { kind: "generic container" }
-      : null;
+      : null
   }
-  const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map());
+  const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map())
   if (substitutions === null) {
-    return null;
+    return null
   }
   const resolved = classifyAliasBroadTarget(
     alias.typeAnnotation,
     environment,
     substitutions,
-    new Set([name]),
-  );
-  return resolved;
+    new Set([name])
+  )
+  return resolved
 }
 
 function hasBroadRecordKey(type, environment, substitutions) {
-  const key = type.typeArguments?.params[0];
-  return key === undefined || isBroadMappedKey(key, environment, substitutions);
+  const key = type.typeArguments?.params[0]
+  return key === undefined || isBroadMappedKey(key, environment, substitutions)
 }
 
 function isBroadMappedKey(
   type,
   environment,
   substitutions,
-  visitedAliases = new Set(),
+  visitedAliases = new Set()
 ) {
-  const unwrapped = unwrapTransparentType(type);
+  const unwrapped = unwrapTransparentType(type)
   if (
     unwrapped.type === "TSStringKeyword" ||
     unwrapped.type === "TSNumberKeyword" ||
     unwrapped.type === "TSSymbolKeyword"
   ) {
-    return true;
+    return true
   }
   if (unwrapped.type === "TSUnionType") {
     return unwrapped.types.some((member) =>
-      isBroadMappedKey(member, environment, substitutions, visitedAliases),
-    );
+      isBroadMappedKey(member, environment, substitutions, visitedAliases)
+    )
   }
   if (unwrapped.type !== "TSTypeReference") {
-    return false;
+    return false
   }
-  const name = typeReferenceName(unwrapped);
+  const name = typeReferenceName(unwrapped)
   if (name === null) {
-    return false;
+    return false
   }
-  const substitution = substitutions.get(name);
+  const substitution = substitutions.get(name)
   if (substitution !== undefined) {
     return isBroadMappedKey(
       substitution.type,
       environment,
       substitution.substitutions,
-      visitedAliases,
-    );
+      visitedAliases
+    )
   }
   if (name === "PropertyKey" && isBuiltIn(name, unwrapped, environment)) {
-    return true;
+    return true
   }
-  const alias = visibleTypeAlias(name, unwrapped, environment);
+  const alias = visibleTypeAlias(name, unwrapped, environment)
   if (
     alias === null ||
     (alias.typeParameters?.params.length ?? 0) > 0 ||
     visitedAliases.has(name)
   ) {
-    return false;
+    return false
   }
-  const nextVisited = new Set(visitedAliases);
-  nextVisited.add(name);
+  const nextVisited = new Set(visitedAliases)
+  nextVisited.add(name)
   return isBroadMappedKey(
     alias.typeAnnotation,
     environment,
     new Map(),
-    nextVisited,
-  );
+    nextVisited
+  )
 }
 
 function classifyAliasBroadTarget(
   type,
   environment,
   substitutions,
-  resolvingAliases,
+  resolvingAliases
 ) {
-  const unwrapped = unwrapTransparentType(type);
+  const unwrapped = unwrapTransparentType(type)
   if (unwrapped.type === "TSUnknownKeyword") {
-    return { kind: "unknown" };
+    return { kind: "unknown" }
   }
   if (unwrapped.type === "TSObjectKeyword") {
-    return { kind: "object" };
+    return { kind: "object" }
   }
   if (unwrapped.type === "TSTypeLiteral") {
     return unwrapped.members.some(
-      (member) => member.type === "TSIndexSignature",
+      (member) => member.type === "TSIndexSignature"
     )
       ? { kind: "open dictionary" }
-      : null;
+      : null
   }
   if (unwrapped.type === "TSMappedType") {
     return isBroadMappedKey(unwrapped.constraint, environment, substitutions)
       ? { kind: "open dictionary" }
-      : null;
+      : null
   }
   if (unwrapped.type !== "TSTypeReference") {
-    return null;
+    return null
   }
-  const name = typeReferenceName(unwrapped);
+  const name = typeReferenceName(unwrapped)
   if (name === null) {
-    return null;
+    return null
   }
-  const substitution = substitutions.get(name);
+  const substitution = substitutions.get(name)
   if (substitution !== undefined) {
     return classifyAliasBroadTarget(
       substitution.type,
       environment,
       substitution.substitutions,
-      resolvingAliases,
-    );
+      resolvingAliases
+    )
   }
   if (
     TRANSPARENT_WRAPPERS.has(name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
-    const wrapped = unwrapped.typeArguments?.params[0];
+    const wrapped = unwrapped.typeArguments?.params[0]
     return wrapped === undefined
       ? null
       : classifyAliasBroadTarget(
           wrapped,
           environment,
           substitutions,
-          resolvingAliases,
-        );
+          resolvingAliases
+        )
   }
   if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
     return hasBroadRecordKey(unwrapped, environment, substitutions)
       ? { kind: "open dictionary" }
-      : null;
+      : null
   }
-  const alias = visibleTypeAlias(name, unwrapped, environment);
+  const alias = visibleTypeAlias(name, unwrapped, environment)
   if (alias === null || resolvingAliases.has(name)) {
-    return null;
+    return null
   }
   const nextSubstitutions = typeArgumentSubstitutions(
     alias,
     unwrapped,
-    substitutions,
-  );
+    substitutions
+  )
   if (nextSubstitutions === null) {
-    return null;
+    return null
   }
-  const nextResolving = new Set(resolvingAliases);
-  nextResolving.add(name);
+  const nextResolving = new Set(resolvingAliases)
+  nextResolving.add(name)
   return classifyAliasBroadTarget(
     alias.typeAnnotation,
     environment,
     nextSubstitutions,
-    nextResolving,
-  );
+    nextResolving
+  )
 }
 
 export function isPopulatedObjectExpression(expression) {
-  let current = expression;
+  let current = expression
   while (
     current.type === "ParenthesizedExpression" ||
     current.type === "TSAsExpression" ||
     current.type === "TSTypeAssertion" ||
     current.type === "TSNonNullExpression"
   ) {
-    current = current.expression;
+    current = current.expression
   }
-  return current.type === "ObjectExpression" && current.properties.length > 0;
+  return current.type === "ObjectExpression" && current.properties.length > 0
 }
 
 export function isKnownEvidenceExpression(expression) {
-  let current = expression;
+  let current = expression
   while (
     current.type === "ParenthesizedExpression" ||
     current.type === "TSAsExpression" ||
@@ -568,10 +559,10 @@ export function isKnownEvidenceExpression(expression) {
     current.type === "TSNonNullExpression" ||
     current.type === "TSSatisfiesExpression"
   ) {
-    current = current.expression;
+    current = current.expression
   }
   if (current.type === "ObjectExpression") {
-    return true;
+    return true
   }
   return (
     current.type === "ArrayExpression" ||
@@ -582,5 +573,5 @@ export function isKnownEvidenceExpression(expression) {
     current.type === "Literal" ||
     current.type === "TemplateLiteral" ||
     current.type === "UnaryExpression"
-  );
+  )
 }

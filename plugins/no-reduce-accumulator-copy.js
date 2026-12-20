@@ -3,7 +3,7 @@ import {
   isKnownArrayExpression,
   resolveArrayBinding,
   unwrapArrayExpression,
-} from "../shared/array-method.js";
+} from "../shared/array-method.js"
 
 const arrayCopies = new Set([
   "concat",
@@ -12,28 +12,28 @@ const arrayCopies = new Set([
   "toSorted",
   "toReversed",
   "with",
-]);
+])
 
 function enclosingReducer(node) {
-  let parent = node.parent;
+  let parent = node.parent
   while (parent !== null) {
     if (parent.type === "FunctionDeclaration") {
-      return null;
+      return null
     }
     if (
       parent.type === "ArrowFunctionExpression" ||
       parent.type === "FunctionExpression"
     ) {
-      const callback = parent;
-      let owner = callback.parent;
+      const callback = parent
+      let owner = callback.parent
       while (owner !== null && unwrapArrayExpression(owner) === callback) {
-        owner = owner.parent;
+        owner = owner.parent
       }
       if (owner?.type !== "CallExpression") {
-        return null;
+        return null
       }
-      const method = arrayMethodTarget(owner.callee);
-      const firstArgument = owner.arguments[0];
+      const method = arrayMethodTarget(owner.callee)
+      const firstArgument = owner.arguments[0]
       if (
         method === null ||
         (method.name !== "reduce" && method.name !== "reduceRight") ||
@@ -41,43 +41,43 @@ function enclosingReducer(node) {
         firstArgument === undefined ||
         unwrapArrayExpression(firstArgument) !== callback
       ) {
-        return null;
+        return null
       }
-      const firstParameter = callback.params[0];
+      const firstParameter = callback.params[0]
       const accumulator =
         firstParameter?.type === "AssignmentPattern"
           ? firstParameter.left
-          : firstParameter;
+          : firstParameter
       if (accumulator?.type !== "Identifier") {
-        return null;
+        return null
       }
-      return { accumulator, callback, initialValue: owner.arguments[1] };
+      return { accumulator, callback, initialValue: owner.arguments[1] }
     }
-    parent = parent.parent;
+    parent = parent.parent
   }
-  return null;
+  return null
 }
 
 function referencesAccumulator(
   sourceCode,
   node,
   accumulator,
-  visited = new Set(),
+  visited = new Set()
 ) {
-  const variable = resolveArrayBinding(sourceCode, node);
+  const variable = resolveArrayBinding(sourceCode, node)
   if (variable === null || visited.has(variable)) {
-    return false;
+    return false
   }
   if (variable === accumulator) {
-    return true;
+    return true
   }
-  visited.add(variable);
+  visited.add(variable)
   if (
     variable.references.some(
-      (reference) => reference.isWrite() && !reference.init,
+      (reference) => reference.isWrite() && !reference.init
     )
   ) {
-    return false;
+    return false
   }
   for (const definition of variable.defs) {
     if (
@@ -92,20 +92,20 @@ function referencesAccumulator(
         sourceCode,
         definition.node.init,
         accumulator,
-        visited,
-      );
+        visited
+      )
     }
   }
-  return false;
+  return false
 }
 
 function isGlobalCopyOwner(sourceCode, node, name) {
-  node = unwrapArrayExpression(node);
+  node = unwrapArrayExpression(node)
   if (node.type !== "Identifier" || node.name !== name) {
-    return false;
+    return false
   }
-  const variable = resolveArrayBinding(sourceCode, node);
-  return variable === null || variable.defs.length === 0;
+  const variable = resolveArrayBinding(sourceCode, node)
+  return variable === null || variable.defs.length === 0
 }
 
 /** Reject non-spread copies of reducer accumulators; pair with oxc/no-accumulating-spread. */
@@ -113,59 +113,59 @@ export const noReduceAccumulatorCopyRule = {
   createOnce(context) {
     return {
       CallExpression(node) {
-        const method = arrayMethodTarget(node.callee);
+        const method = arrayMethodTarget(node.callee)
         if (
           !method ||
           (method.name !== "assign" &&
             method.name !== "from" &&
             !arrayCopies.has(method.name))
         ) {
-          return;
+          return
         }
-        const reducer = enclosingReducer(node);
+        const reducer = enclosingReducer(node)
         if (reducer === null) {
-          return;
+          return
         }
         const accumulator = context.sourceCode
           .getDeclaredVariables(reducer.callback)
           .find((variable) =>
             variable.identifiers.some(
-              (identifier) => identifier.start === reducer.accumulator.start,
-            ),
-          );
+              (identifier) => identifier.start === reducer.accumulator.start
+            )
+          )
         if (accumulator === undefined) {
-          return;
+          return
         }
         const isAccumulator = (expression) =>
-          referencesAccumulator(context.sourceCode, expression, accumulator);
-        let copiesAccumulator = false;
+          referencesAccumulator(context.sourceCode, expression, accumulator)
+        let copiesAccumulator = false
         if (
           method.name === "assign" &&
           isGlobalCopyOwner(context.sourceCode, method.object, "Object")
         ) {
-          const target = node.arguments[0];
+          const target = node.arguments[0]
           copiesAccumulator =
             target !== undefined &&
             unwrapArrayExpression(target).type === "ObjectExpression" &&
-            node.arguments.slice(1).some(isAccumulator);
+            node.arguments.slice(1).some(isAccumulator)
         } else if (
           method.name === "from" &&
           isGlobalCopyOwner(context.sourceCode, method.object, "Array")
         ) {
-          const source = node.arguments[0];
-          copiesAccumulator = source !== undefined && isAccumulator(source);
+          const source = node.arguments[0]
+          copiesAccumulator = source !== undefined && isAccumulator(source)
         } else if (arrayCopies.has(method.name)) {
-          const initialValue = reducer.initialValue;
+          const initialValue = reducer.initialValue
           const arrayAccumulator =
             initialValue !== undefined &&
-            isKnownArrayExpression(context.sourceCode, initialValue);
-          copiesAccumulator = arrayAccumulator && isAccumulator(method.object);
+            isKnownArrayExpression(context.sourceCode, initialValue)
+          copiesAccumulator = arrayAccumulator && isAccumulator(method.object)
         }
         if (copiesAccumulator) {
-          context.report({ messageId: "accumulatorCopy", node });
+          context.report({ messageId: "accumulatorCopy", node })
         }
       },
-    };
+    }
   },
   meta: {
     docs: {
@@ -178,4 +178,4 @@ export const noReduceAccumulatorCopyRule = {
     },
     type: "problem",
   },
-};
+}

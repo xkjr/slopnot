@@ -1,34 +1,34 @@
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js";
+import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
 
 const resolvesToUnknown = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
     if (resolved.type === "TSUnknownKeyword") {
-      return true;
+      return true
     }
     if (resolved.type === "TSParenthesizedType") {
-      return matches(resolved.typeAnnotation);
+      return matches(resolved.typeAnnotation)
     }
-    return resolved.type === "TSUnionType" && resolved.types.some(matches);
-  });
+    return resolved.type === "TSUnionType" && resolved.types.some(matches)
+  })
 
 /** Ban named aliases that merely conceal TypeScript's unknown top type. */
 export const noUnknownTypeAliasesRule = {
   createOnce(context) {
     const checkAlias = (node, environment) => {
       if (!resolvesToUnknown(node.typeAnnotation, environment)) {
-        return;
+        return
       }
       context.report({
         data: { alias: node.id.name },
         messageId: "unknownAlias",
         node: node.id,
-      });
-    };
+      })
+    }
     return withTypeBindings(context, (defer) => ({
       TSTypeAliasDeclaration(node) {
-        defer(checkAlias, node);
+        defer(checkAlias, node)
       },
-    }));
+    }))
   },
   meta: {
     docs: {
@@ -41,4 +41,4 @@ export const noUnknownTypeAliasesRule = {
     },
     type: "problem",
   },
-};
+}

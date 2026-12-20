@@ -1,17 +1,17 @@
-import { noArrayFilterMapRule } from "./no-array-filter-map.js";
-import { noChainedTypeAssertsRule } from "./no-chained-type-asserts.js";
-import { noConditionalEmptyObjectSpreadRule } from "./no-conditional-empty-object-spread.js";
-import { noInstanceofRule } from "./no-instanceof.js";
-import { noKnownValueWideningRule } from "./no-known-value-widening.js";
-import { noObjectParamsRule } from "./no-object-params.js";
-import { noReduceAccumulatorCopyRule } from "./no-reduce-accumulator-copy.js";
-import { noReflectApplyRule } from "./no-reflect-apply.js";
-import { noReflectGetRule } from "./no-reflect-get.js";
-import { noUnknownReturnsRule } from "./no-unknown-returns.js";
-import { noUnknownTypeAliasesRule } from "./no-unknown-type-aliases.js";
-import { noUnsafeDictionaryTypeRule } from "./no-unsafe-dict-type.js";
-import { noWidenThenAssertRule } from "./no-wide-then-assert.js";
-import { requireUseEffectArgumentsRule } from "./require-use-effect-arguments.js";
+import { noArrayFilterMapRule } from "./no-array-filter-map.js"
+import { noChainedTypeAssertsRule } from "./no-chained-type-asserts.js"
+import { noConditionalEmptyObjectSpreadRule } from "./no-conditional-empty-object-spread.js"
+import { noInstanceofRule } from "./no-instanceof.js"
+import { noKnownValueWideningRule } from "./no-known-value-widening.js"
+import { noObjectParamsRule } from "./no-object-params.js"
+import { noReduceAccumulatorCopyRule } from "./no-reduce-accumulator-copy.js"
+import { noReflectApplyRule } from "./no-reflect-apply.js"
+import { noReflectGetRule } from "./no-reflect-get.js"
+import { noUnknownReturnsRule } from "./no-unknown-returns.js"
+import { noUnknownTypeAliasesRule } from "./no-unknown-type-aliases.js"
+import { noUnsafeDictionaryTypeRule } from "./no-unsafe-dict-type.js"
+import { noWidenThenAssertRule } from "./no-wide-then-assert.js"
+import { requireUseEffectArgumentsRule } from "./require-use-effect-arguments.js"
 
 export default {
   meta: { name: "anti-slop" },
@@ -31,4 +31,4 @@ export default {
     "no-wide-then-assert": noWidenThenAssertRule,
     "require-use-effect-arguments": requireUseEffectArgumentsRule,
   },
-};
+}
