@@ -180,6 +180,7 @@ const config = {
     "no-irregular-whitespace": "error",
     "no-loss-of-precision": "error",
     "no-misleading-character-class": "error",
+    "no-nested-ternary": "error",
     "no-new-native-nonconstructor": "error",
     "no-new-wrappers": "error",
     "no-nonoctal-decimal-escape": "error",
@@ -343,6 +344,6 @@ const config = {
     "use-isnan": "error",
     "valid-typeof": "error",
   },
-}
+};
 
-export default config
+export default config;
