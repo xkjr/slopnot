@@ -74,8 +74,19 @@ ruleTester.run("no-reduce-accumulator-copy", noReduceAccumulatorCopyRule, {
     },
     { code: "xs['reduce']((acc, x) => acc.concat(x), []);", errors: [error] },
     {
-      code: "xs.reduce((acc, x) => { acc = []; return acc.concat(x); }, []);",
+      code: "xs.reduce((acc, x) => { acc = acc.concat(x); return acc; }, []);",
       errors: [error],
+      name: "accumulator reassigned to its own copy",
+    },
+    {
+      code: "xs.reduce((acc, x) => { x.forEach(() => { acc.slice(); }); return acc; }, []);",
+      errors: [error],
+      name: "copy in a callback nested inside the reducer",
+    },
+    {
+      code: "xs.reduce((acc, x) => x.reduce((inner, y) => acc.concat(y), 0), []);",
+      errors: [error],
+      name: "copy of the outer accumulator inside a nested reducer",
     },
   ],
   valid: [
@@ -106,10 +117,9 @@ ruleTester.run("no-reduce-accumulator-copy", noReduceAccumulatorCopyRule, {
     "acc.concat(x);",
     "xs.reduce((acc, x) => { let a = acc; return a.concat(x); }, []);",
     "xs.reduce((acc, x) => { let a = acc; a = []; return Array.from(a); }, []);",
-    // Current behavior: only the innermost enclosing function is checked, so copies in nested callbacks are missed.
     {
-      code: "xs.reduce((acc, x) => { x.forEach(() => { acc.slice(); }); return acc; }, []);",
-      name: "nested arrow inside reducer",
+      code: "xs.reduce((acc, x) => { function f() { return acc.slice(); } return acc; }, []);",
+      name: "function declaration inside reducer",
     },
     "xs.reduce((acc, x) => acc.map(f), []);",
     "xs.reduce((acc, x) => acc[method](), []);",
