@@ -14,6 +14,11 @@ ruleTester.run("no-reflect-apply", noReflectApplyRule, {
     { code: "Reflect.apply?.(a, b);", errors: [error] },
     { code: "function f() { return Reflect.apply(a, b); }", errors: [error] },
     { code: "(Reflect.apply)(a, b);", errors: [error] },
+    {
+      code: "function f(out = Reflect.apply(a, b)) { const Reflect = {}; return out; }",
+      errors: [error],
+      name: "parameter default does not see a body-scoped shadow",
+    },
   ],
   valid: [
     "const Reflect = { apply() {} };\nReflect.apply(a, b);",
@@ -28,5 +33,6 @@ ruleTester.run("no-reflect-apply", noReflectApplyRule, {
     "globalThis.Reflect.apply(a, b);",
     "class A extends B { constructor() { super(); } }",
     "(Reflect.apply as any)(a, b);",
+    "function f(r) { const Reflect = { apply() {} }; return Reflect.apply(r); }",
   ],
 })

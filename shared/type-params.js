@@ -27,15 +27,24 @@ function hasInferTypeParameter(node, name, visitorKeys) {
 
 /** Check the type parameters introduced at this step of a lexical scope walk. */
 export function bindsTypeParameter(node, child, name, visitorKeys) {
-  return (
-    node.typeParameters?.params.some(
-      (parameter) => parameter.name.name === name
-    ) ||
-    (node.type === "TSMappedType" &&
+  const parameters = node.typeParameters?.params
+  if (parameters !== undefined) {
+    for (const parameter of parameters) {
+      if (parameter.name.name === name) {
+        return true
+      }
+    }
+  }
+  const type = node.type
+  if (type === "TSMappedType") {
+    return (
       (child === node.nameType || child === node.typeAnnotation) &&
-      node.key.name === name) ||
-    (node.type === "TSConditionalType" &&
-      child === node.trueType &&
-      hasInferTypeParameter(node.extendsType, name, visitorKeys))
+      node.key.name === name
+    )
+  }
+  return (
+    type === "TSConditionalType" &&
+    child === node.trueType &&
+    hasInferTypeParameter(node.extendsType, name, visitorKeys)
   )
 }

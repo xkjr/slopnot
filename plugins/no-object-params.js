@@ -2,7 +2,8 @@ import {
   functionParameterBindingName,
   functionParameterTypeAnnotation,
 } from "../shared/func-params.js"
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
+import { sourceMentions } from "../shared/source-text.js"
+import { resolvedTypeMatches, typeEnvironment } from "../shared/type-alias.js"
 
 const resolvesToObject = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
@@ -18,9 +19,9 @@ const resolvesToObject = (type, environment) =>
 /** Ban the broad object type on function inputs, including local aliases to object. */
 export const noObjectParamsRule = {
   createOnce(context) {
-    const checkParameter = (parameter, environment) => {
-      const type = functionParameterTypeAnnotation(parameter).typeAnnotation
-      if (resolvesToObject(type, environment)) {
+    const checkParameter = (parameter, annotation) => {
+      const type = annotation.typeAnnotation
+      if (resolvesToObject(type, typeEnvironment(context.sourceCode))) {
         context.report({
           data: {
             parameter: functionParameterBindingName(
@@ -34,27 +35,29 @@ export const noObjectParamsRule = {
       }
     }
 
-    return withTypeBindings(context, (defer) => {
-      const checkParameters = (node) => {
-        for (const parameter of node.params) {
-          if (functionParameterTypeAnnotation(parameter)) {
-            defer(checkParameter, parameter)
-          }
+    const checkParameters = (node) => {
+      for (const parameter of node.params) {
+        const annotation = functionParameterTypeAnnotation(parameter)
+        if (annotation) {
+          checkParameter(parameter, annotation)
         }
       }
-      return {
-        ArrowFunctionExpression: checkParameters,
-        FunctionDeclaration: checkParameters,
-        FunctionExpression: checkParameters,
-        TSCallSignatureDeclaration: checkParameters,
-        TSConstructorType: checkParameters,
-        TSConstructSignatureDeclaration: checkParameters,
-        TSDeclareFunction: checkParameters,
-        TSEmptyBodyFunctionExpression: checkParameters,
-        TSFunctionType: checkParameters,
-        TSMethodSignature: checkParameters,
-      }
-    })
+    }
+    return {
+      ArrowFunctionExpression: checkParameters,
+      before() {
+        return sourceMentions(context.sourceCode, "object")
+      },
+      FunctionDeclaration: checkParameters,
+      FunctionExpression: checkParameters,
+      TSCallSignatureDeclaration: checkParameters,
+      TSConstructorType: checkParameters,
+      TSConstructSignatureDeclaration: checkParameters,
+      TSDeclareFunction: checkParameters,
+      TSEmptyBodyFunctionExpression: checkParameters,
+      TSFunctionType: checkParameters,
+      TSMethodSignature: checkParameters,
+    }
   },
   meta: {
     docs: {

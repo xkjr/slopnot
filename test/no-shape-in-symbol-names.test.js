@@ -253,6 +253,10 @@ ruleTester.run("no-shape-in-symbol-names", noShapeInSymbolNamesRule, {
     "function setUserList(next) {}",
     "const toUserMap = function () {};",
     "class Store { userList() { return []; } }",
+    {
+      code: 'class Store { "userList" = []; 0 = 1; }',
+      name: "string and numeric literal class keys",
+    },
     "class Store { buildMap = () => new Map(); }",
     "class Store { toStringList = function () {}; }",
     "class Store { static { this.userList = []; } }",

@@ -1,21 +1,23 @@
 import {
+  arrayMethodName,
   arrayMethodTarget,
   isKnownArrayExpression,
   unwrapArrayExpression,
 } from "../shared/array-method.js"
+import { calleeMethodName } from "../shared/callee.js"
 
 /** Reject eager array filter/map pipelines; lazy iterator helpers remain allowed. */
 export const noArrayFilterMapRule = {
   createOnce(context) {
     return {
       CallExpression(node) {
-        const outer = arrayMethodTarget(node.callee)
-        if (
-          outer === null ||
-          (outer.name !== "map" && outer.name !== "filter")
-        ) {
+        const direct = calleeMethodName(node)
+        const name =
+          direct === undefined ? arrayMethodName(node.callee) : direct
+        if (name !== "map" && name !== "filter") {
           return
         }
+        const outer = arrayMethodTarget(node.callee)
         const innerCall = unwrapArrayExpression(outer.object)
         if (innerCall.type !== "CallExpression") {
           return

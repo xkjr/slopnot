@@ -1,4 +1,5 @@
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
+import { sourceMentions } from "../shared/source-text.js"
+import { resolvedTypeMatches, typeEnvironment } from "../shared/type-alias.js"
 
 const resolvesToUnknown = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
@@ -26,30 +27,30 @@ const resolvesToUnknown = (type, environment) =>
 /** Ban function contracts that return unknown instead of a parsed domain type. */
 export const noUnknownReturnsRule = {
   createOnce(context) {
-    const check = (type, environment) => {
-      if (resolvesToUnknown(type, environment)) {
+    const checkReturnType = (node) => {
+      if (!node.returnType) {
+        return
+      }
+      const type = node.returnType.typeAnnotation
+      if (resolvesToUnknown(type, typeEnvironment(context.sourceCode))) {
         context.report({ messageId: "unknownReturn", node: type })
       }
     }
-    return withTypeBindings(context, (defer) => {
-      const checkReturnType = (node) => {
-        if (node.returnType) {
-          defer(check, node.returnType.typeAnnotation)
-        }
-      }
-      return {
-        ArrowFunctionExpression: checkReturnType,
-        FunctionDeclaration: checkReturnType,
-        FunctionExpression: checkReturnType,
-        TSCallSignatureDeclaration: checkReturnType,
-        TSConstructorType: checkReturnType,
-        TSConstructSignatureDeclaration: checkReturnType,
-        TSDeclareFunction: checkReturnType,
-        TSEmptyBodyFunctionExpression: checkReturnType,
-        TSFunctionType: checkReturnType,
-        TSMethodSignature: checkReturnType,
-      }
-    })
+    return {
+      ArrowFunctionExpression: checkReturnType,
+      before() {
+        return sourceMentions(context.sourceCode, "known")
+      },
+      FunctionDeclaration: checkReturnType,
+      FunctionExpression: checkReturnType,
+      TSCallSignatureDeclaration: checkReturnType,
+      TSConstructorType: checkReturnType,
+      TSConstructSignatureDeclaration: checkReturnType,
+      TSDeclareFunction: checkReturnType,
+      TSEmptyBodyFunctionExpression: checkReturnType,
+      TSFunctionType: checkReturnType,
+      TSMethodSignature: checkReturnType,
+    }
   },
   meta: {
     docs: {

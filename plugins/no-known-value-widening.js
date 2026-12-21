@@ -9,8 +9,15 @@ import {
   functionParameterBindingName,
   functionParameterTypeAnnotation,
 } from "../shared/func-params.js"
+import { collectBound, isReassigned } from "../shared/local-binding.js"
 import { resolveVariable } from "../shared/resolve.js"
-import { withTypeBindings } from "../shared/type-alias.js"
+import {
+  assignmentFollowers,
+  callFollowers,
+  mentionedIdentifiers,
+} from "../shared/source-text.js"
+import { typeEnvironment } from "../shared/type-alias.js"
+import { walkNodes } from "../shared/walk.js"
 
 function unwrapExpression(expression) {
   let current = expression
@@ -37,13 +44,10 @@ function variableDeclarator(variable) {
     : null
 }
 
-function isStableConstVariable(variable, declarator) {
+function isConstDeclarator(declarator) {
   return (
     declarator.parent.type === "VariableDeclaration" &&
-    declarator.parent.kind === "const" &&
-    variable.references.every(
-      (reference) => reference.init || !reference.isWrite()
-    )
+    declarator.parent.kind === "const"
   )
 }
 
@@ -64,7 +68,7 @@ function hasKnownEvidence(
     return false
   }
   const declarator = variableDeclarator(variable)
-  if (declarator === null || !isStableConstVariable(variable, declarator)) {
+  if (declarator === null || !isConstDeclarator(declarator)) {
     return false
   }
   const initializer = bindingInitializer(declarator, variable.name)
@@ -72,7 +76,10 @@ function hasKnownEvidence(
     return false
   }
   visitedVariables.add(variable)
-  return hasKnownEvidence(sourceCode, initializer, visitedVariables)
+  return (
+    hasKnownEvidence(sourceCode, initializer, visitedVariables) &&
+    !isReassigned(sourceCode, variable)
+  )
 }
 
 function isFunctionExpression(node) {
@@ -207,7 +214,7 @@ function hasKnownCallArgumentEvidence(
     return hasInformativeType(annotation.typeAnnotation, environment)
   }
   const declarator = variableDeclarator(variable)
-  if (declarator === null || !isStableConstVariable(variable, declarator)) {
+  if (declarator === null || !isConstDeclarator(declarator)) {
     return false
   }
   const initializer = bindingInitializer(declarator, variable.name)
@@ -215,11 +222,13 @@ function hasKnownCallArgumentEvidence(
     return false
   }
   visitedVariables.add(variable)
-  return hasKnownCallArgumentEvidence(
-    sourceCode,
-    initializer,
-    environment,
-    visitedVariables
+  return (
+    hasKnownCallArgumentEvidence(
+      sourceCode,
+      initializer,
+      environment,
+      visitedVariables
+    ) && !isReassigned(sourceCode, variable)
   )
 }
 
@@ -246,19 +255,64 @@ function annotationTarget(annotation, environment) {
     : classifyWideningTarget(annotation.typeAnnotation, environment)
 }
 
-function enclosingFunction(node) {
-  let current = node.parent
-  while (current !== null && current.type !== "Program") {
-    if (
-      current.type === "ArrowFunctionExpression" ||
-      current.type === "FunctionDeclaration" ||
-      current.type === "FunctionExpression"
-    ) {
-      return current
+function returnStatements(body) {
+  const found = []
+  const pending = [body]
+  while (pending.length > 0) {
+    const node = pending.pop()
+    switch (node.type) {
+      case "BlockStatement": {
+        for (let index = node.body.length - 1; index >= 0; index -= 1) {
+          pending.push(node.body[index])
+        }
+        break
+      }
+      case "DoWhileStatement":
+      case "ForInStatement":
+      case "ForOfStatement":
+      case "ForStatement":
+      case "LabeledStatement":
+      case "WhileStatement":
+      case "WithStatement": {
+        pending.push(node.body)
+        break
+      }
+      case "IfStatement": {
+        if (node.alternate !== null) {
+          pending.push(node.alternate)
+        }
+        pending.push(node.consequent)
+        break
+      }
+      case "ReturnStatement": {
+        if (node.argument) {
+          found.push(node)
+        }
+        break
+      }
+      case "SwitchStatement": {
+        for (let index = node.cases.length - 1; index >= 0; index -= 1) {
+          const statements = node.cases[index].consequent
+          for (let item = statements.length - 1; item >= 0; item -= 1) {
+            pending.push(statements[item])
+          }
+        }
+        break
+      }
+      case "TryStatement": {
+        if (node.finalizer !== null) {
+          pending.push(node.finalizer)
+        }
+        if (node.handler !== null) {
+          pending.push(node.handler.body)
+        }
+        pending.push(node.block)
+        break
+      }
+      default:
     }
-    current = current.parent
   }
-  return null
+  return found
 }
 
 function sourceKeyName(sourceCode, key) {
@@ -324,8 +378,10 @@ function hasParentAssertion(node) {
 /** Detect sound syntactic cases where a known value is explicitly widened and loses evidence. */
 export const noKnownValueWideningRule = {
   createOnce(context) {
-    const annotatedBindings = new Set()
+    const wideBindings = new Set()
     const predicateNames = new Set()
+    const immediateCalls = []
+    const environment = () => typeEnvironment(context.sourceCode)
     const reportFlow = (expression, destination, subject) => {
       if (destination === null) {
         return
@@ -346,10 +402,7 @@ export const noKnownValueWideningRule = {
       })
     }
 
-    const checkAssignment = (node, environment) => {
-      if (!annotatedBindings.has(node.left.name)) {
-        return
-      }
+    const checkAssignment = (node) => {
       const variable = resolveVariable(context.sourceCode, node.left)
       if (variable === null) {
         return
@@ -360,16 +413,12 @@ export const noKnownValueWideningRule = {
       }
       reportFlow(
         node.right,
-        annotationTarget(declarator.id.typeAnnotation, environment),
+        annotationTarget(declarator.id.typeAnnotation, environment()),
         `binding \`${declarator.id.name}\``
       )
     }
 
-    const checkPredicateCall = (node, environment) => {
-      const callee = unwrapExpression(node.callee)
-      if (callee.type === "Identifier" && !predicateNames.has(callee.name)) {
-        return
-      }
+    const checkPredicateCall = (node) => {
       const owner = localFunctionForCall(context.sourceCode, node.callee)
       if (owner === null) {
         return
@@ -399,7 +448,11 @@ export const noKnownValueWideningRule = {
         return
       }
       if (
-        !hasKnownCallArgumentEvidence(context.sourceCode, argument, environment)
+        !hasKnownCallArgumentEvidence(
+          context.sourceCode,
+          argument,
+          environment()
+        )
       ) {
         return
       }
@@ -413,121 +466,229 @@ export const noKnownValueWideningRule = {
       })
     }
 
-    const checkProperty = (node, environment) => {
-      reportFlow(
-        node.value,
-        annotationTarget(node.typeAnnotation, environment),
-        `property \`${sourceKeyName(context.sourceCode, node.key)}\``
-      )
+    const notePredicate = (owner) => {
+      const subject = typePredicateSubjectIndex(context.sourceCode, owner)
+      const annotation =
+        subject === null
+          ? null
+          : functionParameterTypeAnnotation(owner.params[subject])
+      if (!annotation || !containsUnknownType(annotation.typeAnnotation)) {
+        return
+      }
+      let call = owner
+      while (
+        call.parent.expression === call &&
+        unwrapExpression(call.parent) !== call.parent
+      ) {
+        call = call.parent
+      }
+      if (
+        call.parent.type === "CallExpression" &&
+        call.parent.callee === call
+      ) {
+        immediateCalls.push(call.parent)
+      }
+      if (owner.id) {
+        predicateNames.add(owner.id.name)
+      }
+      let initializer = owner
+      while (initializer.parent.expression === initializer) {
+        initializer = initializer.parent
+      }
+      const declaration = initializer.parent
+      if (
+        declaration.type !== "VariableDeclarator" ||
+        declaration.init !== initializer
+      ) {
+        return
+      }
+      const bound = []
+      collectBound(declaration.id, null, bound)
+      for (const identifier of bound) {
+        predicateNames.add(identifier.name)
+      }
     }
-    const checkReturn = (node, environment) => {
-      const owner =
-        node.type === "ArrowFunctionExpression" ? node : enclosingFunction(node)
-      if (owner?.returnType) {
+
+    const checkReturns = (owner, annotation) => {
+      const type = annotation.typeAnnotation
+      if (type.type === "TSTypePredicate") {
+        notePredicate(owner)
+        return
+      }
+      const target = classifyWideningTarget(type, environment())
+      if (target === null) {
+        return
+      }
+      const subject = `return value of \`${functionName(context.sourceCode, owner)}\``
+      const body = owner.body
+      if (body.type !== "BlockStatement") {
+        reportFlow(body, target, subject)
+        return
+      }
+      for (const statement of returnStatements(body)) {
+        reportFlow(statement.argument, target, subject)
+      }
+    }
+
+    const checkAssertion = (node) => {
+      if (!hasParentAssertion(node)) {
         reportFlow(
-          node.type === "ArrowFunctionExpression" ? node.body : node.argument,
-          annotationTarget(owner.returnType, environment),
-          `return value of \`${functionName(context.sourceCode, owner)}\``
+          node.expression,
+          classifyWideningTarget(node.typeAnnotation, environment()),
+          "assertion"
         )
       }
     }
-    const checkAssertion = (node, environment) => {
-      reportFlow(
-        node.expression,
-        classifyWideningTarget(node.typeAnnotation, environment),
-        "assertion"
-      )
-    }
-    const checkVariable = (node, environment) => {
-      reportFlow(
-        node.init,
-        annotationTarget(node.id.typeAnnotation, environment),
-        `binding \`${node.id.name}\``
-      )
+
+    const checkAssignmentTo = (identifier) => {
+      const parent = identifier.parent
+      if (
+        parent.type === "AssignmentExpression" &&
+        parent.left === identifier &&
+        parent.operator === "="
+      ) {
+        checkAssignment(parent)
+      }
     }
 
-    return withTypeBindings(context, (defer) => {
-      const property = (node) => {
-        if (node.typeAnnotation && node.value) {
-          defer(checkProperty, node)
+    const checkCallOf = (identifier) => {
+      let callee = identifier
+      while (
+        callee.parent.expression === callee &&
+        unwrapExpression(callee.parent) !== callee.parent
+      ) {
+        callee = callee.parent
+      }
+      const call = callee.parent
+      if (call.type === "CallExpression" && call.callee === callee) {
+        checkPredicateCall(call)
+      }
+    }
+
+    const checkDeferred = (node) => {
+      if (node.type !== "Identifier") {
+        return
+      }
+      if (wideBindings.has(node.name)) {
+        checkAssignmentTo(node)
+      }
+      if (predicateNames.has(node.name)) {
+        checkCallOf(node)
+      }
+    }
+
+    const collectMentioned = (names, allowed, mentioned) => {
+      for (const name of names) {
+        const identifiers = mentionedIdentifiers(
+          context.sourceCode,
+          name,
+          allowed
+        )
+        if (identifiers === null) {
+          return false
+        }
+        for (const identifier of identifiers) {
+          mentioned.add(identifier)
         }
       }
-      const assertion = (node) => {
-        if (!hasParentAssertion(node)) {
-          defer(checkAssertion, node)
+      return true
+    }
+
+    return {
+      after() {
+        for (const call of immediateCalls) {
+          checkPredicateCall(call)
         }
-      }
-      return {
-        AccessorProperty: property,
-        ArrowFunctionExpression(node) {
-          if (node.returnType && node.body.type !== "BlockStatement") {
-            defer(checkReturn, node)
-          }
-        },
-        AssignmentExpression(node) {
-          if (node.operator === "=" && node.left.type === "Identifier") {
-            defer(checkAssignment, node)
-          }
-        },
-        CallExpression(node) {
-          const callee = unwrapExpression(node.callee)
-          if (callee.type === "Identifier" || isFunctionExpression(callee)) {
-            defer(checkPredicateCall, node)
-          }
-        },
-        Program() {
-          predicateNames.clear()
-          annotatedBindings.clear()
-        },
-        PropertyDefinition: property,
-        ReturnStatement(node) {
-          if (node.argument) {
-            defer(checkReturn, node)
-          }
-        },
-        TSAsExpression: assertion,
-        TSTypeAssertion: assertion,
-        TSTypePredicate(node) {
-          const owner = node.parent.parent
-          if (
-            !isFunctionExpression(owner) ||
-            owner.returnType?.typeAnnotation !== node
-          ) {
-            return
-          }
-          if (owner.id) {
-            predicateNames.add(owner.id.name)
-          }
-          let initializer = owner
-          while (initializer.parent.expression === initializer) {
-            initializer = initializer.parent
-          }
-          const declaration = initializer.parent
-          if (
-            declaration.type === "VariableDeclarator" &&
-            declaration.init === initializer
-          ) {
-            if (declaration.id.type === "Identifier") {
-              predicateNames.add(declaration.id.name)
-            } else {
-              for (const variable of context.sourceCode.getDeclaredVariables(
-                declaration
-              )) {
-                predicateNames.add(variable.name)
-              }
+        if (wideBindings.size === 0 && predicateNames.size === 0) {
+          return
+        }
+        const mentioned = new Set()
+        if (
+          !collectMentioned(wideBindings, assignmentFollowers, mentioned) ||
+          !collectMentioned(predicateNames, callFollowers, mentioned)
+        ) {
+          walkNodes(
+            context.sourceCode.ast,
+            context.sourceCode.visitorKeys,
+            checkDeferred
+          )
+          return
+        }
+        for (const identifier of mentioned) {
+          checkDeferred(identifier)
+        }
+      },
+      before() {
+        wideBindings.clear()
+        predicateNames.clear()
+        immediateCalls.length = 0
+      },
+      TSAsExpression: checkAssertion,
+      TSTypeAnnotation(node) {
+        const parent = node.parent
+        switch (parent.type) {
+          case "AccessorProperty":
+          case "PropertyDefinition": {
+            if (parent.typeAnnotation !== node || !parent.value) {
+              break
             }
-          }
-        },
-        VariableDeclarator(node) {
-          if (node.id.type === "Identifier" && node.id.typeAnnotation) {
-            annotatedBindings.add(node.id.name)
-            if (node.init) {
-              defer(checkVariable, node)
+            const target = classifyWideningTarget(
+              node.typeAnnotation,
+              environment()
+            )
+            if (target !== null) {
+              reportFlow(
+                parent.value,
+                target,
+                `property \`${sourceKeyName(context.sourceCode, parent.key)}\``
+              )
             }
+            break
           }
-        },
-      }
-    })
+          case "ArrowFunctionExpression":
+          case "FunctionDeclaration":
+          case "FunctionExpression": {
+            if (parent.returnType === node) {
+              checkReturns(parent, node)
+            }
+            break
+          }
+          case "Identifier": {
+            const declarator = parent.parent
+            if (
+              declarator.type !== "VariableDeclarator" ||
+              declarator.id !== parent
+            ) {
+              break
+            }
+            const target = classifyWideningTarget(
+              node.typeAnnotation,
+              environment()
+            )
+            if (target === null) {
+              break
+            }
+            wideBindings.add(parent.name)
+            if (declarator.init) {
+              reportFlow(declarator.init, target, `binding \`${parent.name}\``)
+            }
+            break
+          }
+          case "TSDeclareFunction":
+          case "TSEmptyBodyFunctionExpression": {
+            if (
+              parent.returnType === node &&
+              node.typeAnnotation.type === "TSTypePredicate"
+            ) {
+              notePredicate(parent)
+            }
+            break
+          }
+          default:
+        }
+      },
+      TSTypeAssertion: checkAssertion,
+    }
   },
   meta: {
     docs: {

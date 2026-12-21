@@ -1,9 +1,13 @@
 import {
+  arrayMethodName,
   arrayMethodTarget,
   isKnownArrayExpression,
   resolveArrayBinding,
   unwrapArrayExpression,
 } from "../shared/array-method.js"
+import { calleeMethodName } from "../shared/callee.js"
+import { isReassigned } from "../shared/local-binding.js"
+import { isNamed, namesByLength } from "../shared/names.js"
 
 const arrayCopies = new Set([
   "concat",
@@ -13,6 +17,8 @@ const arrayCopies = new Set([
   "toReversed",
   "with",
 ])
+
+const accumulatorCopies = namesByLength([...arrayCopies, "assign", "from"])
 
 /** Reducer details when `callback` is the callback of a reduce/reduceRight call; null otherwise. */
 function reducerOf(callback) {
@@ -65,16 +71,7 @@ function* enclosingReducers(node) {
 }
 
 function copiesReducerAccumulator(sourceCode, node, method, reducer) {
-  const accumulator = sourceCode
-    .getDeclaredVariables(reducer.callback)
-    .find((variable) =>
-      variable.identifiers.some(
-        (identifier) => identifier.start === reducer.accumulator.start
-      )
-    )
-  if (accumulator === undefined) {
-    return false
-  }
+  const accumulator = reducer.accumulator
   const isAccumulator = (expression) =>
     referencesAccumulator(sourceCode, expression, accumulator)
   if (
@@ -113,17 +110,10 @@ function referencesAccumulator(
   if (variable === null || visited.has(variable)) {
     return false
   }
-  if (variable === accumulator) {
+  if (variable.identifiers.includes(accumulator)) {
     return true
   }
   visited.add(variable)
-  if (
-    variable.references.some(
-      (reference) => reference.isWrite() && !reference.init
-    )
-  ) {
-    return false
-  }
   for (const definition of variable.defs) {
     if (
       definition.type === "Variable" &&
@@ -133,11 +123,13 @@ function referencesAccumulator(
       definition.node.parent.type === "VariableDeclaration" &&
       definition.node.parent.kind === "const"
     ) {
-      return referencesAccumulator(
-        sourceCode,
-        definition.node.init,
-        accumulator,
-        visited
+      return (
+        referencesAccumulator(
+          sourceCode,
+          definition.node.init,
+          accumulator,
+          visited
+        ) && !isReassigned(sourceCode, variable)
       )
     }
   }
@@ -158,15 +150,13 @@ export const noReduceAccumulatorCopyRule = {
   createOnce(context) {
     return {
       CallExpression(node) {
-        const method = arrayMethodTarget(node.callee)
-        if (
-          !method ||
-          (method.name !== "assign" &&
-            method.name !== "from" &&
-            !arrayCopies.has(method.name))
-        ) {
+        const direct = calleeMethodName(node)
+        const name =
+          direct === undefined ? arrayMethodName(node.callee) : direct
+        if (!isNamed(accumulatorCopies, name)) {
           return
         }
+        const method = arrayMethodTarget(node.callee)
         for (const reducer of enclosingReducers(node)) {
           if (
             copiesReducerAccumulator(context.sourceCode, node, method, reducer)

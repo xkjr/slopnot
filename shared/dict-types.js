@@ -1,10 +1,16 @@
+import { isNamed, namesByLength } from "./names.js"
 import {
   typeArgumentSubstitutions,
   visibleTypeAlias,
   visibleTypeBinding,
+  visibleTypeDeclaration,
 } from "./type-alias.js"
 
-const BUILT_INS = new Set([
+const noSubstitutions = new Map()
+const noAliases = new Set()
+const noValueTypes = []
+
+const BUILT_INS = namesByLength([
   "Record",
   "Readonly",
   "Partial",
@@ -14,7 +20,7 @@ const BUILT_INS = new Set([
   "PropertyKey",
   "NonNullable",
 ])
-const TRANSPARENT_WRAPPERS = new Set([
+const TRANSPARENT_WRAPPERS = namesByLength([
   "Readonly",
   "Partial",
   "Required",
@@ -27,7 +33,7 @@ function typeReferenceName(type) {
 
 function isBuiltIn(name, use, environment) {
   return (
-    BUILT_INS.has(name) &&
+    isNamed(BUILT_INS, name) &&
     visibleTypeBinding(name, use, environment) === undefined
   )
 }
@@ -121,7 +127,7 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
     return null
   }
   if (
-    TRANSPARENT_WRAPPERS.has(name) &&
+    isNamed(TRANSPARENT_WRAPPERS, name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
     const wrapped = unwrapped.typeArguments?.params[0]
@@ -129,7 +135,8 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
       ? null
       : unsafeDirectValue(wrapped, environment, substitutions, resolvingAliases)
   }
-  const substitution = substitutions.get(name)
+  const substitution =
+    substitutions.size === 0 ? undefined : substitutions.get(name)
   if (substitution !== undefined) {
     return unsafeDirectValue(
       substitution.type,
@@ -138,7 +145,7 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
       resolvingAliases
     )
   }
-  const declaration = visibleTypeBinding(name, unwrapped, environment)
+  const declaration = visibleTypeDeclaration(name, unwrapped, environment)
   if (declaration?.type === "TSInterfaceDeclaration") {
     return isEffectivelyEmptyInterface(declaration) ? "empty-object" : null
   }
@@ -189,19 +196,20 @@ function dictionaryValueTypes(
 
   if (unwrapped.type === "TSMappedType") {
     return unwrapped.typeAnnotation === null
-      ? []
+      ? noValueTypes
       : [{ substitutions, type: unwrapped.typeAnnotation }]
   }
 
   if (unwrapped.type !== "TSTypeReference") {
-    return []
+    return noValueTypes
   }
   const name = typeReferenceName(unwrapped)
   if (name === null) {
-    return []
+    return noValueTypes
   }
 
-  const substitution = substitutions.get(name)
+  const substitution =
+    substitutions.size === 0 ? undefined : substitutions.get(name)
   if (substitution !== undefined) {
     return dictionaryValueTypes(
       substitution.type,
@@ -212,12 +220,12 @@ function dictionaryValueTypes(
   }
 
   if (
-    TRANSPARENT_WRAPPERS.has(name) &&
+    isNamed(TRANSPARENT_WRAPPERS, name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
     const wrapped = unwrapped.typeArguments?.params[0]
     return wrapped === undefined
-      ? []
+      ? noValueTypes
       : dictionaryValueTypes(
           wrapped,
           environment,
@@ -228,7 +236,7 @@ function dictionaryValueTypes(
 
   if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
     const value = unwrapped.typeArguments?.params[1] ?? null
-    return value === null ? [] : [{ substitutions, type: value }]
+    return value === null ? noValueTypes : [{ substitutions, type: value }]
   }
 
   if (
@@ -237,7 +245,7 @@ function dictionaryValueTypes(
   ) {
     const source = unwrapped.typeArguments?.params[0]
     return source === undefined
-      ? []
+      ? noValueTypes
       : dictionaryValueTypes(
           source,
           environment,
@@ -246,7 +254,7 @@ function dictionaryValueTypes(
         )
   }
 
-  const declaration = visibleTypeBinding(name, unwrapped, environment)
+  const declaration = visibleTypeDeclaration(name, unwrapped, environment)
   if (
     declaration?.type === "TSInterfaceDeclaration" &&
     declaration.typeParameters?.params.length
@@ -257,12 +265,12 @@ function dictionaryValueTypes(
       substitutions
     )
     if (bindings === null) {
-      return []
+      return noValueTypes
     }
     // Concrete unsafe signatures already report at the interface declaration.
     return declaration.body.body.flatMap((member) => {
       if (member.type !== "TSIndexSignature" || !member.typeAnnotation) {
-        return []
+        return noValueTypes
       }
       const value = member.typeAnnotation.typeAnnotation
       return classifyUnsafeDictionaryValue(value, environment) === null
@@ -274,7 +282,7 @@ function dictionaryValueTypes(
     declaration?.type !== "TSTypeAliasDeclaration" ||
     resolvingAliases.has(name)
   ) {
-    return []
+    return noValueTypes
   }
   const nextSubstitutions = typeArgumentSubstitutions(
     declaration,
@@ -282,7 +290,7 @@ function dictionaryValueTypes(
     substitutions
   )
   if (nextSubstitutions === null) {
-    return []
+    return noValueTypes
   }
   const nextResolving = new Set(resolvingAliases)
   nextResolving.add(name)
@@ -303,7 +311,11 @@ export function unwrapDictionaryWrappers(type, environment) {
     if (
       name === null ||
       wrapped === undefined ||
-      !(TRANSPARENT_WRAPPERS.has(name) || name === "Pick" || name === "Omit") ||
+      !(
+        isNamed(TRANSPARENT_WRAPPERS, name) ||
+        name === "Pick" ||
+        name === "Omit"
+      ) ||
       !isBuiltIn(name, current, environment)
     ) {
       break
@@ -317,8 +329,8 @@ export function classifyUnsafeDictionaryValue(valueType, environment) {
   const unsafeValue = unsafeDirectValue(
     valueType,
     environment,
-    new Map(),
-    new Set()
+    noSubstitutions,
+    noAliases
   )
   return unsafeValue === null
     ? null
@@ -329,14 +341,14 @@ export function classifyUnsafeDictionary(type, environment) {
   for (const valueType of dictionaryValueTypes(
     type,
     environment,
-    new Map(),
-    new Set()
+    noSubstitutions,
+    noAliases
   )) {
     const unsafeValue = unsafeDirectValue(
       valueType.type,
       environment,
       valueType.substitutions,
-      new Set()
+      noAliases
     )
     if (unsafeValue !== null) {
       return { kind: "unsafe-dictionary", unsafeValue }
@@ -375,7 +387,7 @@ export function classifyWideningTarget(type, environment) {
     return null
   }
   if (
-    TRANSPARENT_WRAPPERS.has(name) &&
+    isNamed(TRANSPARENT_WRAPPERS, name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
     const wrapped = unwrapped.typeArguments?.params[0]
@@ -384,7 +396,7 @@ export function classifyWideningTarget(type, environment) {
       : classifyWideningTarget(wrapped, environment)
   }
   if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
-    return hasBroadRecordKey(unwrapped, environment, new Map())
+    return hasBroadRecordKey(unwrapped, environment, noSubstitutions)
       ? { kind: "open dictionary" }
       : null
   }
@@ -393,7 +405,11 @@ export function classifyWideningTarget(type, environment) {
     return null
   }
   if ((alias.typeParameters?.params.length ?? 0) > 0) {
-    const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map())
+    const substitutions = typeArgumentSubstitutions(
+      alias,
+      unwrapped,
+      noSubstitutions
+    )
     const resolved =
       substitutions === null
         ? null
@@ -407,7 +423,11 @@ export function classifyWideningTarget(type, environment) {
       ? { kind: "generic container" }
       : resolved
   }
-  const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map())
+  const substitutions = typeArgumentSubstitutions(
+    alias,
+    unwrapped,
+    noSubstitutions
+  )
   if (substitutions === null) {
     return null
   }
@@ -429,7 +449,7 @@ function isBroadMappedKey(
   type,
   environment,
   substitutions,
-  visitedAliases = new Set()
+  visitedAliases = noAliases
 ) {
   const unwrapped = unwrapTransparentType(type)
   if (
@@ -451,7 +471,8 @@ function isBroadMappedKey(
   if (name === null) {
     return false
   }
-  const substitution = substitutions.get(name)
+  const substitution =
+    substitutions.size === 0 ? undefined : substitutions.get(name)
   if (substitution !== undefined) {
     return isBroadMappedKey(
       substitution.type,
@@ -476,7 +497,7 @@ function isBroadMappedKey(
   return isBroadMappedKey(
     alias.typeAnnotation,
     environment,
-    new Map(),
+    noSubstitutions,
     nextVisited
   )
 }
@@ -513,7 +534,8 @@ function classifyAliasBroadTarget(
   if (name === null) {
     return null
   }
-  const substitution = substitutions.get(name)
+  const substitution =
+    substitutions.size === 0 ? undefined : substitutions.get(name)
   if (substitution !== undefined) {
     return classifyAliasBroadTarget(
       substitution.type,
@@ -523,7 +545,7 @@ function classifyAliasBroadTarget(
     )
   }
   if (
-    TRANSPARENT_WRAPPERS.has(name) &&
+    isNamed(TRANSPARENT_WRAPPERS, name) &&
     isBuiltIn(name, unwrapped, environment)
   ) {
     const wrapped = unwrapped.typeArguments?.params[0]

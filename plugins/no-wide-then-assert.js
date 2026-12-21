@@ -1,4 +1,5 @@
 import { bindingInitializer } from "../shared/binding-init.js"
+import { isReassigned, valueBinding } from "../shared/local-binding.js"
 import { unwrapExpressionParentheses } from "../shared/unwrap-expression.js"
 
 const functionBoundaryTypes = new Set([
@@ -195,7 +196,13 @@ function variableDeclarator(variable) {
   return null
 }
 
-function knownValueEvidence(expression, resolve, boundary, visitedVariables) {
+function knownValueEvidence(
+  expression,
+  resolve,
+  boundary,
+  visitedVariables,
+  sourceCode
+) {
   const unwrapped = unwrapExpressionParentheses(expression)
 
   if (
@@ -252,9 +259,6 @@ function knownValueEvidence(expression, resolve, boundary, visitedVariables) {
     declarator === null ||
     declarator.parent.type !== "VariableDeclaration" ||
     declarator.parent.kind !== "const" ||
-    variable.references.some(
-      (reference) => reference.isWrite() && !reference.init
-    ) ||
     functionBoundary(declarator) !== boundary
   ) {
     return null
@@ -265,20 +269,26 @@ function knownValueEvidence(expression, resolve, boundary, visitedVariables) {
   }
 
   visitedVariables.add(variable)
-  return knownValueEvidence(initializer, resolve, boundary, visitedVariables)
+  const evidence = knownValueEvidence(
+    initializer,
+    resolve,
+    boundary,
+    visitedVariables,
+    sourceCode
+  )
+  return evidence === null || isReassigned(sourceCode, variable)
+    ? null
+    : evidence
 }
 
-function widenedBinding(variable, resolve) {
+function widenedBinding(variable, resolve, sourceCode) {
   const declarator = variableDeclarator(variable)
   if (
     declarator === null ||
     declarator.parent.type !== "VariableDeclaration" ||
     declarator.parent.kind !== "const" ||
     declarator.id.type !== "Identifier" ||
-    declarator.init === null ||
-    variable.references.some(
-      (reference) => reference.isWrite() && !reference.init
-    )
+    declarator.init === null
   ) {
     return null
   }
@@ -307,9 +317,10 @@ function widenedBinding(variable, resolve) {
     originalExpression,
     resolve,
     boundary,
-    new Set([variable])
+    new Set([variable]),
+    sourceCode
   )
-  return evidence === null
+  return evidence === null || isReassigned(sourceCode, variable)
     ? null
     : { boundary, broadKind, declaredAt: declarator.end, evidence }
 }
@@ -339,6 +350,10 @@ export const noWidenThenAssertRule = {
     const broadBindings = new Set()
     let references
     const resolve = (identifier) => {
+      const local = valueBinding(context.sourceCode, identifier)
+      if (local !== undefined) {
+        return local
+      }
       if (!references) {
         references = new Map()
         for (const scope of context.sourceCode.scopeManager.scopes) {
@@ -357,7 +372,7 @@ export const noWidenThenAssertRule = {
       if (variable === null) {
         return
       }
-      const widened = widenedBinding(variable, resolve)
+      const widened = widenedBinding(variable, resolve, context.sourceCode)
       if (
         widened === null ||
         node.start <= widened.declaredAt ||
@@ -385,19 +400,21 @@ export const noWidenThenAssertRule = {
       }
     }
     return {
-      Program() {
-        references = null
-        candidates.length = 0
-        broadBindings.clear()
-      },
-      "Program:exit"() {
-        for (const node of candidates) {
-          if (broadBindings.has(assertedExpression(node).name)) {
-            checkAssertion(node)
+      after() {
+        if (broadBindings.size > 0) {
+          for (const node of candidates) {
+            if (broadBindings.has(assertedExpression(node).name)) {
+              checkAssertion(node)
+            }
           }
         }
         candidates.length = 0
         references = null
+      },
+      before() {
+        references = null
+        candidates.length = 0
+        broadBindings.clear()
       },
       TSAsExpression: collectAssertion,
       TSTypeAssertion: collectAssertion,
