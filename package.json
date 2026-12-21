@@ -1,5 +1,5 @@
 {
-  "name": "anti-slop",
+  "name": "noslop",
   "version": "1.0.0",
   "description": "Anti-slop Oxlint plugin",
   "files": [

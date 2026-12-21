@@ -15,7 +15,7 @@ import { noWidenThenAssertRule } from "./no-wide-then-assert.js"
 import { requireUseEffectArgumentsRule } from "./require-use-effect-arguments.js"
 
 export default {
-  meta: { name: "anti-slop" },
+  meta: { name: "noslop" },
   rules: {
     "no-array-filter-map": noArrayFilterMapRule,
     "no-chained-type-asserts": noChainedTypeAssertsRule,

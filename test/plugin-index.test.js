@@ -12,8 +12,8 @@ const ruleFiles = readdirSync(pluginsDir)
   .toSorted()
 
 describe("plugins/index.js", () => {
-  it("names the plugin anti-slop", () => {
-    expect(plugin.meta).toEqual({ name: "anti-slop" })
+  it("names the plugin noslop", () => {
+    expect(plugin.meta).toEqual({ name: "noslop" })
   })
 
   it("registers exactly one rule per rule file, keyed by file name", () => {

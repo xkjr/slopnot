@@ -27,13 +27,13 @@ describe("index.js config", () => {
   })
 
   it("is the package entry point", async () => {
-    const module = await import("anti-slop")
+    const module = await import("noslop")
     expect(module.default).toBe(config)
   })
 
-  it("declares the anti-slop, perfectionist and no-only-tests JS plugins", () => {
+  it("declares the noslop, perfectionist and no-only-tests JS plugins", () => {
     expect(config.jsPlugins.map((entry) => entry.name)).toEqual([
-      "anti-slop",
+      "noslop",
       "perfectionist",
       "no-only-tests",
     ])
@@ -47,8 +47,8 @@ describe("index.js config", () => {
     }
   )
 
-  it("points anti-slop at the local plugin index", async () => {
-    const entry = config.jsPlugins.find(({ name }) => name === "anti-slop")
+  it("points noslop at the local plugin index", async () => {
+    const entry = config.jsPlugins.find(({ name }) => name === "noslop")
     expect(entry.specifier).toBe(
       new URL("../plugins/index.js", import.meta.url).href
     )
@@ -56,37 +56,37 @@ describe("index.js config", () => {
     expect(module.default).toBe(plugin)
   })
 
-  it("only enables anti-slop rules that the plugin defines", () => {
+  it("only enables noslop rules that the plugin defines", () => {
     const enabled = Object.keys(config.rules)
-      .filter((rule) => rule.startsWith("anti-slop/"))
-      .map((rule) => rule.slice("anti-slop/".length))
+      .filter((rule) => rule.startsWith("noslop/"))
+      .map((rule) => rule.slice("noslop/".length))
     expect(enabled.length).toBeGreaterThan(0)
     for (const rule of enabled) {
       expect(Object.keys(plugin.rules)).toContain(rule)
     }
   })
 
-  it("pins which anti-slop rules are enabled", () => {
+  it("pins which noslop rules are enabled", () => {
     expect(
       Object.keys(config.rules)
-        .filter((rule) => rule.startsWith("anti-slop/"))
+        .filter((rule) => rule.startsWith("noslop/"))
         .toSorted()
     ).toEqual([
-      "anti-slop/no-array-filter-map",
-      "anti-slop/no-chained-type-asserts",
-      "anti-slop/no-conditional-empty-object-spread",
-      "anti-slop/no-instanceof",
-      "anti-slop/no-known-value-widening",
-      "anti-slop/no-object-params",
-      "anti-slop/no-reduce-accumulator-copy",
-      "anti-slop/no-reflect-apply",
-      "anti-slop/no-reflect-get",
-      "anti-slop/no-ternary-in-jsx",
-      "anti-slop/no-unknown-returns",
-      "anti-slop/no-unknown-type-aliases",
-      "anti-slop/no-unsafe-dict-type",
-      "anti-slop/no-wide-then-assert",
-      "anti-slop/require-use-effect-arguments",
+      "noslop/no-array-filter-map",
+      "noslop/no-chained-type-asserts",
+      "noslop/no-conditional-empty-object-spread",
+      "noslop/no-instanceof",
+      "noslop/no-known-value-widening",
+      "noslop/no-object-params",
+      "noslop/no-reduce-accumulator-copy",
+      "noslop/no-reflect-apply",
+      "noslop/no-reflect-get",
+      "noslop/no-ternary-in-jsx",
+      "noslop/no-unknown-returns",
+      "noslop/no-unknown-type-aliases",
+      "noslop/no-unsafe-dict-type",
+      "noslop/no-wide-then-assert",
+      "noslop/require-use-effect-arguments",
     ])
   })
 
@@ -172,7 +172,7 @@ describe("oxlint CLI with index.js", () => {
   let dir
 
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "anti-slop-"))
+    dir = mkdtempSync(join(tmpdir(), "noslop-"))
   })
 
   afterAll(() => {
@@ -211,7 +211,7 @@ describe("oxlint CLI with index.js", () => {
     ).toEqual([])
   })
 
-  it("runs every enabled anti-slop rule", async () => {
+  it("runs every enabled noslop rule", async () => {
     const diagnostics = await lint({
       "calls.ts": [
         'export const read = (target: Map<string, number>) => Reflect.get(target, "size");',
@@ -257,63 +257,63 @@ describe("oxlint CLI with index.js", () => {
     expect(diagnostics).toHaveLength(16)
     expect(diagnostics).toEqual(
       expect.arrayContaining([
-        { code: "anti-slop(no-reflect-get)", filename: "calls.ts", line: 1 },
-        { code: "anti-slop(no-reflect-apply)", filename: "calls.ts", line: 2 },
+        { code: "noslop(no-reflect-get)", filename: "calls.ts", line: 1 },
+        { code: "noslop(no-reflect-apply)", filename: "calls.ts", line: 2 },
         {
-          code: "anti-slop(no-conditional-empty-object-spread)",
+          code: "noslop(no-conditional-empty-object-spread)",
           filename: "calls.ts",
           line: 4,
         },
-        { code: "anti-slop(no-object-params)", filename: "calls.ts", line: 5 },
+        { code: "noslop(no-object-params)", filename: "calls.ts", line: 5 },
         {
-          code: "anti-slop(no-unknown-returns)",
+          code: "noslop(no-unknown-returns)",
           filename: "calls.ts",
           line: 6,
         },
-        { code: "anti-slop(no-ternary-in-jsx)", filename: "view.jsx", line: 1 },
+        { code: "noslop(no-ternary-in-jsx)", filename: "view.jsx", line: 1 },
         {
-          code: "anti-slop(no-unknown-type-aliases)",
+          code: "noslop(no-unknown-type-aliases)",
           filename: "types.ts",
           line: 1,
         },
         {
-          code: "anti-slop(no-unsafe-dict-type)",
+          code: "noslop(no-unsafe-dict-type)",
           filename: "types.ts",
           line: 2,
         },
         {
-          code: "anti-slop(no-known-value-widening)",
+          code: "noslop(no-known-value-widening)",
           filename: "types.ts",
           line: 3,
         },
         {
-          code: "anti-slop(no-known-value-widening)",
+          code: "noslop(no-known-value-widening)",
           filename: "types.ts",
           line: 4,
         },
         {
-          code: "anti-slop(no-wide-then-assert)",
+          code: "noslop(no-wide-then-assert)",
           filename: "types.ts",
           line: 5,
         },
         {
-          code: "anti-slop(no-chained-type-asserts)",
+          code: "noslop(no-chained-type-asserts)",
           filename: "types.ts",
           line: 6,
         },
         {
-          code: "anti-slop(no-reduce-accumulator-copy)",
+          code: "noslop(no-reduce-accumulator-copy)",
           filename: "types.ts",
           line: 7,
         },
         {
-          code: "anti-slop(require-use-effect-arguments)",
+          code: "noslop(require-use-effect-arguments)",
           filename: "effect.tsx",
           line: 3,
         },
-        { code: "anti-slop(no-instanceof)", filename: "slop.ts", line: 1 },
+        { code: "noslop(no-instanceof)", filename: "slop.ts", line: 1 },
         {
-          code: "anti-slop(no-array-filter-map)",
+          code: "noslop(no-array-filter-map)",
           filename: "slop.ts",
           line: 2,
         },
