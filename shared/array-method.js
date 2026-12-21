@@ -37,7 +37,7 @@ export function arrayMethodTarget(node) {
   if (
     node.computed &&
     property.type === "Literal" &&
-    typeof property.value === "string"
+    property.value?.constructor === String
   ) {
     return { name: property.value, object: node.object }
   }

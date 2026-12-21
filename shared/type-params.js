@@ -1,10 +1,6 @@
+// Visitor-key fields hold a child node, an array of nodes, or nothing.
 function isNode(value) {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    typeof value.type === "string"
-  )
+  return value?.type !== undefined
 }
 
 function hasInferTypeParameter(node, name, visitorKeys) {

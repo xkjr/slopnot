@@ -1,11 +1,11 @@
 import { noArrayFilterMapRule } from "../plugins/no-array-filter-map.js"
 import { ruleTester } from "./rule-tester.js"
 
-const filterMap = {
+const filterFirst = {
   data: { first: "filter", second: "map" },
   messageId: "arrayFilterMap",
 }
-const mapFilter = {
+const mapFirst = {
   data: { first: "map", second: "filter" },
   messageId: "arrayFilterMap",
 }
@@ -14,71 +14,74 @@ ruleTester.run("no-array-filter-map", noArrayFilterMapRule, {
   invalid: [
     {
       code: "[1, 2].filter(f).map(g);",
-      errors: [{ ...filterMap, column: 0, endColumn: 23, line: 1 }],
+      errors: [{ ...filterFirst, column: 0, endColumn: 23, line: 1 }],
     },
-    { code: "[1, 2].map(f).filter(g);", errors: [mapFilter] },
+    { code: "[1, 2].map(f).filter(g);", errors: [mapFirst] },
     {
       code: "const xs = [1];\nxs.filter(f).map(g);",
-      errors: [{ ...filterMap, column: 0, line: 2 }],
+      errors: [{ ...filterFirst, column: 0, line: 2 }],
     },
     {
       code: "const xs = [1];\nconst ys = xs;\nys.map(f).filter(g);",
-      errors: [mapFilter],
+      errors: [mapFirst],
     },
     {
       code: "declare const xs: number[];\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "declare const xs: Array<number>;\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "declare const xs: ReadonlyArray<number>;\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "declare const xs: readonly number[];\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "declare const xs: [number, string];\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "declare const xs: (number[]);\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "function h(xs: number[]) { return xs.map(f).filter(g); }",
-      errors: [mapFilter],
+      errors: [mapFirst],
     },
     {
       code: "let xs: number[] = [];\nxs.filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
       name: "annotated let without reassignment",
     },
-    { code: "[1].slice().filter(f).map(g);", errors: [filterMap] },
+    { code: "[1].slice().filter(f).map(g);", errors: [filterFirst] },
     {
       code: "[1].concat([2]).toSorted().toReversed().toSpliced(0).flatMap(f).filter(f).map(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
     },
     {
       code: "[1].map(a).filter(f).map(g);",
-      errors: [filterMap, mapFilter],
+      errors: [filterFirst, mapFirst],
       name: "map-filter-map reports both pairs",
     },
-    { code: "[1]['filter'](f)['map'](g);", errors: [filterMap] },
-    { code: "[1]?.filter(f)?.map(g);", errors: [filterMap] },
-    { code: "([1].filter(f)).map(g);", errors: [filterMap] },
-    { code: "([1].filter(f) as number[]).map(g);", errors: [filterMap] },
-    { code: "[1].filter(f)!.map(g);", errors: [filterMap] },
-    { code: "([1].filter(f) satisfies number[]).map(g);", errors: [filterMap] },
-    { code: "(<number[]>[1].filter(f)).map(g);", errors: [filterMap] },
-    { code: "([1] as number[]).filter(f).map(g);", errors: [filterMap] },
+    { code: "[1]['filter'](f)['map'](g);", errors: [filterFirst] },
+    { code: "[1]?.filter(f)?.map(g);", errors: [filterFirst] },
+    { code: "([1].filter(f)).map(g);", errors: [filterFirst] },
+    { code: "([1].filter(f) as number[]).map(g);", errors: [filterFirst] },
+    { code: "[1].filter(f)!.map(g);", errors: [filterFirst] },
+    {
+      code: "([1].filter(f) satisfies number[]).map(g);",
+      errors: [filterFirst],
+    },
+    { code: "(<number[]>[1].filter(f)).map(g);", errors: [filterFirst] },
+    { code: "([1] as number[]).filter(f).map(g);", errors: [filterFirst] },
     {
       code: "([1].filter(f).map as any)(g);",
-      errors: [filterMap],
+      errors: [filterFirst],
       name: "wrapped outer callee",
     },
   ],

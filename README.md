@@ -5,7 +5,7 @@ A strict [Oxlint](https://oxc.rs/docs/guide/usage/linter) config plus a custom J
 ## What's included
 
 - **Shareable config** (`index.js`): every rule is set to `error`. It enables the `typescript`, `import`, `jsx-a11y`, `oxc`, `promise`, `react`, `unicorn`, and `vitest` plugins and loads three JS plugins: `noslop` (this repo), `eslint-plugin-perfectionist`, and `eslint-plugin-no-only-tests`. Type-aware linting and type checking are on.
-- **`noslop` plugin** (`plugins/`): 15 custom rules, exposed under the `noslop/` prefix.
+- **`noslop` plugin** (`plugins/`): 19 custom rules, exposed under the `noslop/` prefix.
 
 ## Usage
 

@@ -32,10 +32,7 @@ describe("plugins/index.js", () => {
   it.each(Object.entries(plugin.rules))(
     "%s has a create or createOnce entry point",
     (_name, rule) => {
-      expect(
-        typeof rule.create === "function" ||
-          typeof rule.createOnce === "function"
-      ).toBe(true)
+      expect(rule.create ?? rule.createOnce).toEqual(expect.any(Function))
     }
   )
 
@@ -53,11 +50,15 @@ describe("plugins/index.js", () => {
       "no-conditional-empty-object-spread": "suggestion",
       "no-instanceof": undefined,
       "no-known-value-widening": "problem",
+      "no-module-mocking": "problem",
       "no-object-params": "problem",
       "no-reduce-accumulator-copy": "problem",
       "no-reflect-apply": "problem",
       "no-reflect-get": "problem",
+      "no-runtime-typeof": "problem",
+      "no-shape-in-symbol-names": "suggestion",
       "no-ternary-in-jsx": "suggestion",
+      "no-unknown-parameters": "problem",
       "no-unknown-returns": "problem",
       "no-unknown-type-aliases": "problem",
       "no-unsafe-dict-type": "problem",
@@ -100,11 +101,15 @@ describe("plugins/index.js", () => {
       "no-conditional-empty-object-spread": ["avoid"],
       "no-instanceof": [],
       "no-known-value-widening": ["widening"],
+      "no-module-mocking": ["moduleMock"],
       "no-object-params": ["objectParameter"],
       "no-reduce-accumulator-copy": ["accumulatorCopy"],
       "no-reflect-apply": ["reflectApply"],
       "no-reflect-get": ["reflectGet"],
+      "no-runtime-typeof": ["runtimeTypeof"],
+      "no-shape-in-symbol-names": ["shapeName"],
       "no-ternary-in-jsx": ["ternaryInJsx"],
+      "no-unknown-parameters": ["unknownParameter"],
       "no-unknown-returns": ["unknownReturn"],
       "no-unknown-type-aliases": ["unknownAlias"],
       "no-unsafe-dict-type": ["unsafeDictionary"],

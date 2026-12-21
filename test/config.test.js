@@ -77,11 +77,15 @@ describe("index.js config", () => {
       "noslop/no-conditional-empty-object-spread",
       "noslop/no-instanceof",
       "noslop/no-known-value-widening",
+      "noslop/no-module-mocking",
       "noslop/no-object-params",
       "noslop/no-reduce-accumulator-copy",
       "noslop/no-reflect-apply",
       "noslop/no-reflect-get",
+      "noslop/no-runtime-typeof",
+      "noslop/no-shape-in-symbol-names",
       "noslop/no-ternary-in-jsx",
+      "noslop/no-unknown-parameters",
       "noslop/no-unknown-returns",
       "noslop/no-unknown-type-aliases",
       "noslop/no-unsafe-dict-type",
@@ -236,9 +240,17 @@ describe("oxlint CLI with index.js", () => {
         "}",
         "",
       ].join("\n"),
+      "slop.test.ts": [
+        'import { vi } from "vitest";',
+        'vi.mock("./slop");',
+        "",
+      ].join("\n"),
       "slop.ts": [
-        "export const isMap = (value: unknown) => value instanceof Map;",
+        "export const isMap = (value: Set<string> | Map<string, string>) => value instanceof Map;",
         "export const strings = [1, 2].filter(Boolean).map(String);",
+        "export const accept = (input: unknown) => input;",
+        'export const isText = (input: number | string) => typeof input === "string";',
+        "export const userList: Array<string> = [];",
         "",
       ].join("\n"),
       "types.ts": [
@@ -253,8 +265,14 @@ describe("oxlint CLI with index.js", () => {
       ].join("\n"),
       "view.jsx":
         'export const view = (ready) => <div>{ready ? "yes" : "no"}</div>;\n',
+      "vitest.d.ts": [
+        'declare module "vitest" {',
+        "  export const vi: { mock(path: string): void };",
+        "}",
+        "",
+      ].join("\n"),
     })
-    expect(diagnostics).toHaveLength(16)
+    expect(diagnostics).toHaveLength(20)
     expect(diagnostics).toEqual(
       expect.arrayContaining([
         { code: "noslop(no-reflect-get)", filename: "calls.ts", line: 1 },
@@ -317,6 +335,22 @@ describe("oxlint CLI with index.js", () => {
           filename: "slop.ts",
           line: 2,
         },
+        {
+          code: "noslop(no-unknown-parameters)",
+          filename: "slop.ts",
+          line: 3,
+        },
+        { code: "noslop(no-runtime-typeof)", filename: "slop.ts", line: 4 },
+        {
+          code: "noslop(no-shape-in-symbol-names)",
+          filename: "slop.ts",
+          line: 5,
+        },
+        {
+          code: "noslop(no-module-mocking)",
+          filename: "slop.test.ts",
+          line: 2,
+        },
       ])
     )
   })
@@ -331,7 +365,7 @@ describe("oxlint CLI with index.js", () => {
     expect(
       await lint({
         "errors.ts":
-          "export const isTypeError = (value: unknown) => value instanceof TypeError;\n",
+          "export const isTypeError = (value: Error | string) => value instanceof TypeError;\n",
       })
     ).toEqual([])
   })
