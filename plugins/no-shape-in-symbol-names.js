@@ -32,10 +32,18 @@ const shapePrefixes = new Set([
   "str",
 ])
 
+const shapeHint = new RegExp(
+  `^[^A-Za-z0-9]*(?:${[...shapePrefixes].join("|")})|(?:${[...shapeSuffixes].join("|")})[^A-Za-z0-9]*$`,
+  "iu"
+)
+
 const wordPattern = /[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+/gu
 
 /** Return the shape word a compound name starts or ends with, or null. */
 function shapeWord(name) {
+  if (!shapeHint.test(name)) {
+    return null
+  }
   const words = name.match(wordPattern)
   if (words === null || words.length < 2) {
     return null
@@ -52,6 +60,19 @@ const functionValueTypes = new Set([
   "ClassExpression",
   "FunctionExpression",
 ])
+
+const functionSignatures = [
+  "ArrowFunctionExpression",
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "TSCallSignatureDeclaration",
+  "TSConstructorType",
+  "TSConstructSignatureDeclaration",
+  "TSDeclareFunction",
+  "TSEmptyBodyFunctionExpression",
+  "TSFunctionType",
+  "TSMethodSignature",
+].join(", ")
 
 /** Ban value bindings named after their shape (userList, strName) instead of their meaning. */
 export const noShapeInSymbolNamesRule = {
@@ -120,22 +141,13 @@ export const noShapeInSymbolNamesRule = {
     }
 
     return {
-      ArrowFunctionExpression: checkParameters,
       CatchClause(node) {
         if (node.param !== null) {
           checkPattern(node.param)
         }
       },
-      FunctionDeclaration: checkParameters,
-      FunctionExpression: checkParameters,
+      [functionSignatures]: checkParameters,
       PropertyDefinition: checkField,
-      TSCallSignatureDeclaration: checkParameters,
-      TSConstructorType: checkParameters,
-      TSConstructSignatureDeclaration: checkParameters,
-      TSDeclareFunction: checkParameters,
-      TSEmptyBodyFunctionExpression: checkParameters,
-      TSFunctionType: checkParameters,
-      TSMethodSignature: checkParameters,
       VariableDeclarator(node) {
         if (node.init === null || !functionValueTypes.has(node.init.type)) {
           checkPattern(node.id)

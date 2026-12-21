@@ -3,7 +3,7 @@ import {
   classifyUnsafeDictionaryValue,
   unwrapDictionaryWrappers,
 } from "../shared/dict-types.js"
-import { visibleTypeAlias, withTypeBindings } from "../shared/type-alias.js"
+import { typeEnvironment, visibleTypeAlias } from "../shared/type-alias.js"
 
 const typeNodeKinds = new Set([
   "JSDocNonNullableType",
@@ -130,6 +130,11 @@ export const noUnsafeDictionaryTypeRule = {
     const report = (node, value) => {
       context.report({ data: { value }, messageId: "unsafeDictionary", node })
     }
+    const pending = []
+    let indexed = false
+    const defer = (node) => {
+      pending.push(node)
+    }
     const reportIfUnsafe = (node, environment) => {
       const unsafe = classifyUnsafeDictionary(node, environment)
       if (unsafe === null || isSuppressed(node, environment)) {
@@ -147,19 +152,42 @@ export const noUnsafeDictionaryTypeRule = {
         report(node, unsafe.unsafeValue)
       }
     }
-    return withTypeBindings(context, (defer) => {
-      const checkType = (node) => defer(reportIfUnsafe, node)
-      return {
-        TSIndexSignature(node) {
-          if (node.typeAnnotation && node.parent.type !== "TSTypeLiteral") {
-            defer(checkIndex, node)
+    return {
+      after() {
+        if (indexed) {
+          const environment = typeEnvironment(context.sourceCode)
+          for (const node of pending) {
+            if (node.type === "TSIndexSignature") {
+              checkIndex(node, environment)
+            } else {
+              reportIfUnsafe(node, environment)
+            }
           }
-        },
-        TSMappedType: checkType,
-        TSTypeLiteral: checkType,
-        TSTypeReference: checkType,
-      }
-    })
+        }
+        pending.length = 0
+      },
+      before() {
+        pending.length = 0
+        indexed = false
+      },
+      TSIndexSignature(node) {
+        indexed = true
+        if (node.typeAnnotation && node.parent.type !== "TSTypeLiteral") {
+          pending.push(node)
+        }
+      },
+      TSMappedType(node) {
+        indexed = true
+        pending.push(node)
+      },
+      TSTypeLiteral: defer,
+      TSTypeReference(node) {
+        if (node.typeName.name === "Record") {
+          indexed = true
+        }
+        pending.push(node)
+      },
+    }
   },
   meta: {
     docs: {

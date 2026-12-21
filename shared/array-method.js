@@ -1,3 +1,4 @@
+import { isReassigned } from "./local-binding.js"
 import { resolveVariable } from "./resolve.js"
 
 /** Unwrap syntax-only wrappers when inspecting array methods and accumulator references. */
@@ -44,6 +45,34 @@ export function arrayMethodTarget(node) {
   return null
 }
 
+export function arrayMethodName(node) {
+  let target = node
+  if (target.type !== "MemberExpression") {
+    target = unwrapArrayExpression(target)
+    if (target.type !== "MemberExpression") {
+      return null
+    }
+  }
+  const property = target.property
+  if (!target.computed) {
+    return property.type === "Identifier" ? property.name : null
+  }
+  return property.type === "Literal" && property.value?.constructor === String
+    ? property.value
+    : null
+}
+
+const arrayProducers = new Set([
+  "map",
+  "filter",
+  "flatMap",
+  "slice",
+  "concat",
+  "toSorted",
+  "toReversed",
+  "toSpliced",
+])
+
 function isArrayAnnotation(type) {
   if (type.type === "TSArrayType" || type.type === "TSTupleType") {
     return true
@@ -71,16 +100,7 @@ export function isKnownArrayExpression(sourceCode, node, visited = new Set()) {
     const method = arrayMethodTarget(node.callee)
     return (
       method !== null &&
-      [
-        "map",
-        "filter",
-        "flatMap",
-        "slice",
-        "concat",
-        "toSorted",
-        "toReversed",
-        "toSpliced",
-      ].includes(method.name) &&
+      arrayProducers.has(method.name) &&
       isKnownArrayExpression(sourceCode, method.object, visited)
     )
   }
@@ -92,13 +112,13 @@ export function isKnownArrayExpression(sourceCode, node, visited = new Set()) {
     return false
   }
   visited.add(variable)
-  if (
-    variable.references.some(
-      (reference) => reference.isWrite() && !reference.init
-    )
-  ) {
-    return false
-  }
+  return (
+    isKnownArrayBinding(sourceCode, variable, visited) &&
+    !isReassigned(sourceCode, variable)
+  )
+}
+
+function isKnownArrayBinding(sourceCode, variable, visited) {
   for (const identifier of variable.identifiers) {
     const annotation = identifier.typeAnnotation?.typeAnnotation
     if (annotation !== undefined) {

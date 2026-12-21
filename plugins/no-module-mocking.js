@@ -1,3 +1,5 @@
+import { calleeMethodName } from "../shared/callee.js"
+import { isNamed, namesByLength } from "../shared/names.js"
 import { resolveVariable } from "../shared/resolve.js"
 
 // Test-runner objects, the modules that export them, and their module-mocking methods.
@@ -34,6 +36,10 @@ const runners = new Map([
     },
   ],
 ])
+
+const mockingMethods = namesByLength(
+  [...runners.values()].flatMap(({ methods }) => [...methods])
+)
 
 function staticPropertyName(member) {
   if (!member.computed) {
@@ -72,15 +78,11 @@ export const noModuleMockingRule = {
   createOnce(context) {
     return {
       CallExpression(node) {
-        const callee = node.callee
-        if (callee.type !== "MemberExpression") {
+        const method = calleeMethodName(node)
+        if (!isNamed(mockingMethods, method)) {
           return
         }
-        const method = staticPropertyName(callee)
-        if (method === null) {
-          return
-        }
-        const object = callee.object
+        const object = node.callee.object
         let runner = null
         if (object.type === "Identifier") {
           runner = runnerName(context.sourceCode, object)

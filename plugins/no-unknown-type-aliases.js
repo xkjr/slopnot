@@ -1,4 +1,5 @@
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
+import { sourceMentions } from "../shared/source-text.js"
+import { resolvedTypeMatches, typeEnvironment } from "../shared/type-alias.js"
 
 const resolvesToUnknown = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
@@ -14,21 +15,26 @@ const resolvesToUnknown = (type, environment) =>
 /** Ban named aliases that merely conceal TypeScript's unknown top type. */
 export const noUnknownTypeAliasesRule = {
   createOnce(context) {
-    const checkAlias = (node, environment) => {
-      if (!resolvesToUnknown(node.typeAnnotation, environment)) {
-        return
-      }
-      context.report({
-        data: { alias: node.id.name },
-        messageId: "unknownAlias",
-        node: node.id,
-      })
-    }
-    return withTypeBindings(context, (defer) => ({
-      TSTypeAliasDeclaration(node) {
-        defer(checkAlias, node)
+    return {
+      before() {
+        return sourceMentions(context.sourceCode, "known")
       },
-    }))
+      TSTypeAliasDeclaration(node) {
+        if (
+          !resolvesToUnknown(
+            node.typeAnnotation,
+            typeEnvironment(context.sourceCode)
+          )
+        ) {
+          return
+        }
+        context.report({
+          data: { alias: node.id.name },
+          messageId: "unknownAlias",
+          node: node.id,
+        })
+      },
+    }
   },
   meta: {
     docs: {

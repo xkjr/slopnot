@@ -1,51 +1,29 @@
 import { bindsTypeParameter } from "./type-params.js"
 
-const environmentsByProgram = new WeakMap()
+const scopeTypes = new Set([
+  "BlockStatement",
+  "Program",
+  "StaticBlock",
+  "SwitchStatement",
+  "TSModuleBlock",
+])
 
-function enclosingTypeScope(node) {
-  let current = node.parent
-  while (current !== null) {
-    if (
-      current.type === "Program" ||
-      current.type === "BlockStatement" ||
-      current.type === "TSModuleBlock" ||
-      current.type === "StaticBlock" ||
-      current.type === "SwitchStatement"
-    ) {
-      return current
+const noSubstitutions = new Map()
+const noAliases = new Set()
+const noBindings = new Map()
+
+let environment = { program: null }
+
+export function typeEnvironment(sourceCode) {
+  const program = sourceCode.ast
+  if (environment.program !== program) {
+    environment = {
+      program,
+      scopes: new Map(),
+      visitorKeys: sourceCode.visitorKeys,
     }
-    current = current.parent
   }
-  return node
-}
-
-const bindingTypes = [
-  "ClassDeclaration",
-  "ClassExpression",
-  "ImportDefaultSpecifier",
-  "ImportNamespaceSpecifier",
-  "ImportSpecifier",
-  "TSEnumDeclaration",
-  "TSInterfaceDeclaration",
-  "TSTypeAliasDeclaration",
-]
-
-function recordBinding(node, environment) {
-  const name = (node.local ?? node.id)?.name
-  if (name === undefined) {
-    return
-  }
-  let scopes = environment.bindingsByName.get(name)
-  if (!scopes) {
-    scopes = new Map()
-    environment.bindingsByName.set(name, scopes)
-  }
-  const scope =
-    node.type === "ClassExpression" ? node : enclosingTypeScope(node)
-  scopes.set(
-    scope,
-    scopes.has(scope) ? mergedBinding(scopes.get(scope), node) : node
-  )
+  return environment
 }
 
 /** Keep merged interfaces together; any other duplicate declaration is ambiguous. */
@@ -63,70 +41,125 @@ function mergedBinding(existing, node) {
   return null
 }
 
-/**
- * Let Oxlint's traversal index declarations once for all enabled type rules.
- * Defer only candidate checks until the complete index includes forward declarations.
- */
-export function withTypeBindings(context, createVisitors) {
-  const checks = []
-  const visitors = createVisitors((check, node) => checks.push(check, node))
-  let environment
-  let collect
-  for (const kind of bindingTypes) {
-    const visit = visitors[kind]
-    visitors[kind] = (node) => {
-      if (collect) {
-        recordBinding(node, environment)
+function recordBinding(name, node, bindings) {
+  const recorded = bindings === noBindings ? new Map() : bindings
+  const existing = recorded.get(name)
+  recorded.set(
+    name,
+    existing === undefined ? node : mergedBinding(existing, node)
+  )
+  return recorded
+}
+
+function recordStatements(statements, bindings) {
+  let recorded = bindings
+  for (const statement of statements) {
+    let declaration = statement
+    if (
+      statement.type === "ExportNamedDeclaration" ||
+      statement.type === "ExportDefaultDeclaration"
+    ) {
+      declaration = statement.declaration
+      if (declaration === null) {
+        continue
       }
-      visit?.(node)
     }
-  }
-  const start = visitors.Program
-  visitors.Program = (program) => {
-    checks.length = 0
-    environment = environmentsByProgram.get(program)
-    collect = !environment
-    if (collect) {
-      environment = {
-        bindingsByName: new Map(),
-        visitorKeys: context.sourceCode.visitorKeys,
+    switch (declaration.type) {
+      case "ClassDeclaration":
+      case "TSEnumDeclaration":
+      case "TSInterfaceDeclaration":
+      case "TSTypeAliasDeclaration": {
+        const name = declaration.id?.name
+        if (name !== undefined) {
+          recorded = recordBinding(name, declaration, recorded)
+        }
+        break
       }
-      environmentsByProgram.set(program, environment)
+      case "ImportDeclaration": {
+        for (const specifier of declaration.specifiers) {
+          recorded = recordBinding(specifier.local.name, specifier, recorded)
+        }
+        break
+      }
+      default:
     }
-    start?.()
   }
-  visitors["Program:exit"] = () => {
-    for (let i = 0; i < checks.length; i += 2) {
-      checks[i](checks[i + 1], environment)
+  return recorded
+}
+
+function scopeBindings(scope, scopes) {
+  let bindings = scopes.get(scope)
+  if (bindings === undefined) {
+    bindings = noBindings
+    if (scope.type === "SwitchStatement") {
+      for (const switchCase of scope.cases) {
+        bindings = recordStatements(switchCase.consequent, bindings)
+      }
+    } else {
+      bindings = recordStatements(scope.body, bindings)
     }
-    checks.length = 0
-    environment = null
+    scopes.set(scope, bindings)
   }
-  return visitors
+  return bindings
+}
+
+function isClassExpressionNamed(node, name) {
+  return node.type === "ClassExpression" && node.id?.name === name
+}
+
+function nearestBinding(name, use, { scopes }) {
+  for (let node = use; node; node = node.parent) {
+    if (scopeTypes.has(node.type)) {
+      const bindings = scopeBindings(node, scopes)
+      if (bindings !== noBindings) {
+        const binding = bindings.get(name)
+        if (binding !== undefined) {
+          return { binding, scope: node }
+        }
+      }
+    } else if (isClassExpressionNamed(node, name)) {
+      return { binding: node, scope: node }
+    }
+  }
+  return null
+}
+
+function isTypeParameterBelow(name, use, scope, visitorKeys) {
+  let child = null
+  for (let node = use; node && node !== scope; node = node.parent) {
+    if (bindsTypeParameter(node, child, name, visitorKeys)) {
+      return true
+    }
+    child = node
+  }
+  return false
 }
 
 // undefined means unbound; null means a type parameter or ambiguous declarations;
 // merged interfaces resolve to `{ type: "MergedInterfaces", declarations }`.
 export function visibleTypeBinding(name, use, environment) {
-  const scopes = environment.bindingsByName.get(name)
-  let child = null
-  for (let node = use; node; node = node.parent) {
-    if (scopes?.has(node)) {
-      return scopes.get(node)
-    }
-    if (bindsTypeParameter(node, child, name, environment.visitorKeys)) {
-      return null
-    }
-    child = node
+  const found = nearestBinding(name, use, environment)
+  if (found === null) {
+    return isTypeParameterBelow(name, use, null, environment.visitorKeys)
+      ? null
+      : undefined
   }
-  return undefined
+  return isTypeParameterBelow(name, use, found.scope, environment.visitorKeys)
+    ? null
+    : found.binding
+}
+
+export function visibleTypeDeclaration(name, use, environment) {
+  const found = nearestBinding(name, use, environment)
+  return found === null ||
+    found.binding === null ||
+    isTypeParameterBelow(name, use, found.scope, environment.visitorKeys)
+    ? null
+    : found.binding
 }
 
 export function visibleTypeAlias(name, use, environment) {
-  if (!environment.bindingsByName.has(name)) {
-    return null
-  }
-  const declaration = visibleTypeBinding(name, use, environment)
+  const declaration = visibleTypeDeclaration(name, use, environment)
   return declaration?.type === "TSTypeAliasDeclaration" ? declaration : null
 }
 
@@ -159,7 +192,8 @@ export function resolvedTypeMatches(type, environment, matcher) {
     if (current.type === "TSTypeReference") {
       const name = typeReferenceName(current)
       if (name !== null) {
-        const substitution = substitutions.get(name)
+        const substitution =
+          substitutions.size === 0 ? undefined : substitutions.get(name)
         if (
           substitution !== undefined &&
           !current.typeArguments?.params.length
@@ -194,5 +228,5 @@ export function resolvedTypeMatches(type, environment, matcher) {
     )
   }
 
-  return evaluate(type, new Map(), new Set())
+  return evaluate(type, noSubstitutions, noAliases)
 }

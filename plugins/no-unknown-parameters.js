@@ -2,7 +2,8 @@ import {
   functionParameterBindingName,
   functionParameterTypeAnnotation,
 } from "../shared/func-params.js"
-import { withTypeBindings, resolvedTypeMatches } from "../shared/type-alias.js"
+import { sourceMentions } from "../shared/source-text.js"
+import { resolvedTypeMatches, typeEnvironment } from "../shared/type-alias.js"
 
 const resolvesToUnknown = (type, environment) =>
   resolvedTypeMatches(type, environment, (resolved, matches) => {
@@ -27,9 +28,9 @@ const narrowedParameterName = (node) => {
 /** Ban unknown function inputs outside type guards; callers must pass a parsed domain type. */
 export const noUnknownParametersRule = {
   createOnce(context) {
-    const checkParameter = (parameter, environment) => {
-      const type = functionParameterTypeAnnotation(parameter).typeAnnotation
-      if (resolvesToUnknown(type, environment)) {
+    const checkParameter = (parameter, annotation) => {
+      const type = annotation.typeAnnotation
+      if (resolvesToUnknown(type, typeEnvironment(context.sourceCode))) {
         context.report({
           data: {
             parameter: functionParameterBindingName(
@@ -43,33 +44,39 @@ export const noUnknownParametersRule = {
       }
     }
 
-    return withTypeBindings(context, (defer) => {
-      const checkParameters = (node) => {
-        const narrowed = narrowedParameterName(node)
-        for (const parameter of node.params) {
-          if (
-            functionParameterTypeAnnotation(parameter) &&
-            (narrowed === null ||
-              functionParameterBindingName(parameter, context.sourceCode) !==
-                narrowed)
-          ) {
-            defer(checkParameter, parameter)
-          }
+    const checkParameters = (node) => {
+      const parameters = node.params
+      if (parameters.length === 0) {
+        return
+      }
+      const narrowed = narrowedParameterName(node)
+      for (const parameter of parameters) {
+        const annotation = functionParameterTypeAnnotation(parameter)
+        if (
+          annotation &&
+          (narrowed === null ||
+            functionParameterBindingName(parameter, context.sourceCode) !==
+              narrowed)
+        ) {
+          checkParameter(parameter, annotation)
         }
       }
-      return {
-        ArrowFunctionExpression: checkParameters,
-        FunctionDeclaration: checkParameters,
-        FunctionExpression: checkParameters,
-        TSCallSignatureDeclaration: checkParameters,
-        TSConstructorType: checkParameters,
-        TSConstructSignatureDeclaration: checkParameters,
-        TSDeclareFunction: checkParameters,
-        TSEmptyBodyFunctionExpression: checkParameters,
-        TSFunctionType: checkParameters,
-        TSMethodSignature: checkParameters,
-      }
-    })
+    }
+    return {
+      ArrowFunctionExpression: checkParameters,
+      before() {
+        return sourceMentions(context.sourceCode, "known")
+      },
+      FunctionDeclaration: checkParameters,
+      FunctionExpression: checkParameters,
+      TSCallSignatureDeclaration: checkParameters,
+      TSConstructorType: checkParameters,
+      TSConstructSignatureDeclaration: checkParameters,
+      TSDeclareFunction: checkParameters,
+      TSEmptyBodyFunctionExpression: checkParameters,
+      TSFunctionType: checkParameters,
+      TSMethodSignature: checkParameters,
+    }
   },
   meta: {
     docs: {

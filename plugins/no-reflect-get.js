@@ -1,17 +1,22 @@
+import { calleeMethodName } from "../shared/callee.js"
 import { isGlobalReflectMethodCall } from "../shared/reflect-method.js"
+import { sourceMentions, unicodeEscape } from "../shared/source-text.js"
 
 /** Ban Reflect.get, which bypasses ordinary property access and useful type evidence. */
 export const noReflectGetRule = {
   createOnce(context) {
     return {
+      before() {
+        return (
+          sourceMentions(context.sourceCode, "Reflec") ||
+          sourceMentions(context.sourceCode, unicodeEscape)
+        )
+      },
       CallExpression(node) {
         if (
-          node.callee.type === "Super" ||
-          node.callee.type === "V8IntrinsicExpression"
+          calleeMethodName(node) === "get" &&
+          isGlobalReflectMethodCall(context.sourceCode, node.callee, "get")
         ) {
-          return
-        }
-        if (isGlobalReflectMethodCall(context.sourceCode, node.callee, "get")) {
           context.report({ messageId: "reflectGet", node })
         }
       },
