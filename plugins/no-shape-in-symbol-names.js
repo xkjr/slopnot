@@ -133,6 +133,8 @@ export const noShapeInSymbolNamesRule = {
     const checkField = (node) => {
       if (
         node.computed ||
+        (node.key.type !== "Identifier" &&
+          node.key.type !== "PrivateIdentifier") ||
         (node.value !== null && functionValueTypes.has(node.value.type))
       ) {
         return

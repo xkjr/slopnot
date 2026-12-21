@@ -46,10 +46,7 @@ export const noObjectParamsRule = {
     return {
       ArrowFunctionExpression: checkParameters,
       before() {
-        return (
-          sourceMentions(context.sourceCode, "bject") &&
-          sourceMentions(context.sourceCode, "object")
-        )
+        return sourceMentions(context.sourceCode, "object")
       },
       FunctionDeclaration: checkParameters,
       FunctionExpression: checkParameters,

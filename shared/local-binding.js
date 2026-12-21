@@ -233,8 +233,7 @@ function collectScope(node, child, name, defs) {
     }
     const body = node.body
     if (
-      body !== null &&
-      body !== undefined &&
+      child === body &&
       body.type === "BlockStatement" &&
       !collectStatements(body.body, name, defs)
     ) {
@@ -307,9 +306,23 @@ function collectScope(node, child, name, defs) {
   }
 }
 
+function isTypeName(identifier) {
+  let node = identifier
+  let parent = node.parent
+  while (parent.type === "TSQualifiedName" && parent.left === node) {
+    node = parent
+    parent = node.parent
+  }
+  return (
+    (parent.type === "TSTypeReference" && parent.typeName === node) ||
+    parent.type === "TSClassImplements" ||
+    parent.type === "TSInterfaceHeritage"
+  )
+}
+
 export function localBinding(sourceCode, identifier) {
   let node = identifier.parent
-  if (node === undefined) {
+  if (node === undefined || isTypeName(identifier)) {
     return undefined
   }
   const state = fileState(sourceCode)
@@ -337,7 +350,6 @@ export function localBinding(sourceCode, identifier) {
           name,
           reassigned: null,
           references: null,
-          scope: node,
         }
         state.bindings.set(key, binding)
       }
@@ -354,20 +366,9 @@ export function valueBinding(sourceCode, identifier) {
   if (binding === undefined || binding === null) {
     return binding
   }
-  if (binding.defs.every((definition) => definition.type === "Type")) {
-    return undefined
-  }
-  const scope = binding.scope
-  const body = functionTypes.has(scope.type) ? scope.body : null
-  if (
-    body !== null &&
-    body !== undefined &&
-    identifier.start < body.start &&
-    binding.defs.every((definition) => definition.name.start >= body.start)
-  ) {
-    return undefined
-  }
-  return binding
+  return binding.defs.every((definition) => definition.type === "Type")
+    ? undefined
+    : binding
 }
 
 function addWrite(target, writes) {
