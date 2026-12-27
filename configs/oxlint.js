@@ -12,7 +12,7 @@ const config = {
   jsPlugins: [
     {
       name: "slopnot",
-      specifier: import.meta.resolve("./plugins/index.js"),
+      specifier: import.meta.resolve("../plugins/index.js"),
     },
     {
       name: "perfectionist",
