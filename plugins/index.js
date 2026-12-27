@@ -19,7 +19,7 @@ import { noWidenThenAssertRule } from "./no-wide-then-assert.js"
 import { requireUseEffectArgumentsRule } from "./require-use-effect-arguments.js"
 
 export default {
-  meta: { name: "noslop" },
+  meta: { name: "slopless" },
   rules: {
     "no-array-filter-map": noArrayFilterMapRule,
     "no-chained-type-asserts": noChainedTypeAssertsRule,

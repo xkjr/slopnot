@@ -31,9 +31,9 @@ describe("index.js config", () => {
     expect(module.default).toBe(config)
   })
 
-  it("declares the noslop, perfectionist and no-only-tests JS plugins", () => {
+  it("declares the slopless, perfectionist and no-only-tests JS plugins", () => {
     expect(config.jsPlugins.map((entry) => entry.name)).toEqual([
-      "noslop",
+      "slopless",
       "perfectionist",
       "no-only-tests",
     ])
@@ -47,8 +47,8 @@ describe("index.js config", () => {
     }
   )
 
-  it("points noslop at the local plugin index", async () => {
-    const entry = config.jsPlugins.find(({ name }) => name === "noslop")
+  it("points slopless at the local plugin index", async () => {
+    const entry = config.jsPlugins.find(({ name }) => name === "slopless")
     expect(entry.specifier).toBe(
       new URL("../plugins/index.js", import.meta.url).href
     )
@@ -56,41 +56,41 @@ describe("index.js config", () => {
     expect(module.default).toBe(plugin)
   })
 
-  it("only enables noslop rules that the plugin defines", () => {
+  it("only enables slopless rules that the plugin defines", () => {
     const enabled = Object.keys(config.rules)
-      .filter((rule) => rule.startsWith("noslop/"))
-      .map((rule) => rule.slice("noslop/".length))
+      .filter((rule) => rule.startsWith("slopless/"))
+      .map((rule) => rule.slice("slopless/".length))
     expect(enabled.length).toBeGreaterThan(0)
     for (const rule of enabled) {
       expect(Object.keys(plugin.rules)).toContain(rule)
     }
   })
 
-  it("pins which noslop rules are enabled", () => {
+  it("pins which slopless rules are enabled", () => {
     expect(
       Object.keys(config.rules)
-        .filter((rule) => rule.startsWith("noslop/"))
+        .filter((rule) => rule.startsWith("slopless/"))
         .toSorted()
     ).toEqual([
-      "noslop/no-array-filter-map",
-      "noslop/no-chained-type-asserts",
-      "noslop/no-conditional-empty-object-spread",
-      "noslop/no-instanceof",
-      "noslop/no-known-value-widening",
-      "noslop/no-module-mocking",
-      "noslop/no-object-params",
-      "noslop/no-reduce-accumulator-copy",
-      "noslop/no-reflect-apply",
-      "noslop/no-reflect-get",
-      "noslop/no-runtime-typeof",
-      "noslop/no-shape-in-symbol-names",
-      "noslop/no-ternary-in-jsx",
-      "noslop/no-unknown-parameters",
-      "noslop/no-unknown-returns",
-      "noslop/no-unknown-type-aliases",
-      "noslop/no-unsafe-dict-type",
-      "noslop/no-wide-then-assert",
-      "noslop/require-use-effect-arguments",
+      "slopless/no-array-filter-map",
+      "slopless/no-chained-type-asserts",
+      "slopless/no-conditional-empty-object-spread",
+      "slopless/no-instanceof",
+      "slopless/no-known-value-widening",
+      "slopless/no-module-mocking",
+      "slopless/no-object-params",
+      "slopless/no-reduce-accumulator-copy",
+      "slopless/no-reflect-apply",
+      "slopless/no-reflect-get",
+      "slopless/no-runtime-typeof",
+      "slopless/no-shape-in-symbol-names",
+      "slopless/no-ternary-in-jsx",
+      "slopless/no-unknown-parameters",
+      "slopless/no-unknown-returns",
+      "slopless/no-unknown-type-aliases",
+      "slopless/no-unsafe-dict-type",
+      "slopless/no-wide-then-assert",
+      "slopless/require-use-effect-arguments",
     ])
   })
 
@@ -176,7 +176,7 @@ describe("oxlint CLI with index.js", () => {
   let dir
 
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "noslop-"))
+    dir = mkdtempSync(join(tmpdir(), "slopless-"))
   })
 
   afterAll(() => {
@@ -215,7 +215,7 @@ describe("oxlint CLI with index.js", () => {
     ).toEqual([])
   })
 
-  it("runs every enabled noslop rule", async () => {
+  it("runs every enabled slopless rule", async () => {
     const diagnostics = await lint({
       "calls.ts": [
         'export const read = (target: Map<string, number>) => Reflect.get(target, "size");',
@@ -275,79 +275,79 @@ describe("oxlint CLI with index.js", () => {
     expect(diagnostics).toHaveLength(20)
     expect(diagnostics).toEqual(
       expect.arrayContaining([
-        { code: "noslop(no-reflect-get)", filename: "calls.ts", line: 1 },
-        { code: "noslop(no-reflect-apply)", filename: "calls.ts", line: 2 },
+        { code: "slopless(no-reflect-get)", filename: "calls.ts", line: 1 },
+        { code: "slopless(no-reflect-apply)", filename: "calls.ts", line: 2 },
         {
-          code: "noslop(no-conditional-empty-object-spread)",
+          code: "slopless(no-conditional-empty-object-spread)",
           filename: "calls.ts",
           line: 4,
         },
-        { code: "noslop(no-object-params)", filename: "calls.ts", line: 5 },
+        { code: "slopless(no-object-params)", filename: "calls.ts", line: 5 },
         {
-          code: "noslop(no-unknown-returns)",
+          code: "slopless(no-unknown-returns)",
           filename: "calls.ts",
           line: 6,
         },
-        { code: "noslop(no-ternary-in-jsx)", filename: "view.jsx", line: 1 },
+        { code: "slopless(no-ternary-in-jsx)", filename: "view.jsx", line: 1 },
         {
-          code: "noslop(no-unknown-type-aliases)",
+          code: "slopless(no-unknown-type-aliases)",
           filename: "types.ts",
           line: 1,
         },
         {
-          code: "noslop(no-unsafe-dict-type)",
+          code: "slopless(no-unsafe-dict-type)",
           filename: "types.ts",
           line: 2,
         },
         {
-          code: "noslop(no-known-value-widening)",
+          code: "slopless(no-known-value-widening)",
           filename: "types.ts",
           line: 3,
         },
         {
-          code: "noslop(no-known-value-widening)",
+          code: "slopless(no-known-value-widening)",
           filename: "types.ts",
           line: 4,
         },
         {
-          code: "noslop(no-wide-then-assert)",
+          code: "slopless(no-wide-then-assert)",
           filename: "types.ts",
           line: 5,
         },
         {
-          code: "noslop(no-chained-type-asserts)",
+          code: "slopless(no-chained-type-asserts)",
           filename: "types.ts",
           line: 6,
         },
         {
-          code: "noslop(no-reduce-accumulator-copy)",
+          code: "slopless(no-reduce-accumulator-copy)",
           filename: "types.ts",
           line: 7,
         },
         {
-          code: "noslop(require-use-effect-arguments)",
+          code: "slopless(require-use-effect-arguments)",
           filename: "effect.tsx",
           line: 3,
         },
-        { code: "noslop(no-instanceof)", filename: "slop.ts", line: 1 },
+        { code: "slopless(no-instanceof)", filename: "slop.ts", line: 1 },
         {
-          code: "noslop(no-array-filter-map)",
+          code: "slopless(no-array-filter-map)",
           filename: "slop.ts",
           line: 2,
         },
         {
-          code: "noslop(no-unknown-parameters)",
+          code: "slopless(no-unknown-parameters)",
           filename: "slop.ts",
           line: 3,
         },
-        { code: "noslop(no-runtime-typeof)", filename: "slop.ts", line: 4 },
+        { code: "slopless(no-runtime-typeof)", filename: "slop.ts", line: 4 },
         {
-          code: "noslop(no-shape-in-symbol-names)",
+          code: "slopless(no-shape-in-symbol-names)",
           filename: "slop.ts",
           line: 5,
         },
         {
-          code: "noslop(no-module-mocking)",
+          code: "slopless(no-module-mocking)",
           filename: "slop.test.ts",
           line: 2,
         },
