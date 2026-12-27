@@ -23,7 +23,7 @@ Thank you for your interest in contributing! This document outlines the process 
 
 ## Code Style
 
-- Follow the existing code formatting in the project (ensure you have Biome installed)
+- Follow the existing code formatting in the project (run `bun run format`, which uses oxfmt)
 - Write clear, self-documenting code
 - Add comments only when necessary to explain complex logic
 - Use meaningful variable and function names
