@@ -1,4 +1,4 @@
-# slopless
+# slopnot
 
 A strict [Oxlint](https://oxc.rs/docs/guide/usage/linter) config for JS and TS projects. It extends from [@nkzw/oxlint-config](https://github.com/nkzw-tech/oxlint-config) and adds extra rules for type safety.
 

@@ -21,6 +21,18 @@ Thank you for your interest in contributing! This document outlines the process 
 - Include tests if applicable
 - Update documentation as needed
 
+## Changesets
+
+Releases are managed with [Changesets](https://changesets.dev). If your change affects what users of the package get (rules, configs, fixes), add a changeset to your PR:
+
+```sh
+bun run changeset
+```
+
+Pick the bump type (patch, minor, major) and write a short summary; it ends up in the changelog. Commit the generated file in `.changeset/`. Changes to tests, docs or tooling don't need one.
+
+Once changesets land on `main`, a "Version Packages" PR is opened automatically. Merging it bumps the version, updates `CHANGELOG.md` and publishes to npm.
+
 ## Code Style
 
 - Follow the existing code formatting in the project (run `bun run format`, which uses oxfmt)
