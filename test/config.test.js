@@ -27,7 +27,7 @@ describe("index.js config", () => {
   })
 
   it("is the package entry point", async () => {
-    const module = await import("noslop")
+    const module = await import("slopless")
     expect(module.default).toBe(config)
   })
 

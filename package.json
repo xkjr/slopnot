@@ -1,5 +1,5 @@
 {
-  "name": "noslop",
+  "name": "slopless",
   "version": "1.0.0",
   "description": "Anti-slop Oxlint plugin",
   "license": "Apache-2.0",
