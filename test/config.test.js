@@ -7,29 +7,36 @@ import { promisify } from "node:util"
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import config from "../index.js"
+import config from "../configs/oxlint.js"
 import oxlintConfig from "../oxlint.config.ts"
 import plugin from "../plugins/index.js"
+import {
+  slopProjectDiagnostics,
+  slopProjectFiles,
+} from "./fixtures/slop-project.js"
 
 const execFileAsync = promisify(execFile)
 const root = fileURLToPath(new URL("../", import.meta.url))
 const binDir = join(root, "node_modules", ".bin")
 const oxlintBin = join(binDir, "oxlint")
-const configPath = join(root, "index.js")
+const configPath = join(root, "configs", "oxlint.js")
 
 function severity(value) {
   return Array.isArray(value) ? value[0] : value
 }
 
-describe("index.js config", () => {
+describe("configs/oxlint.js", () => {
   it("is what oxlint.config.ts exports", () => {
     expect(oxlintConfig).toBe(config)
   })
 
-  it("is the package entry point", async () => {
-    const module = await import("@xkjr/slopnot")
-    expect(module.default).toBe(config)
-  })
+  it.each(["@xkjr/slopnot", "@xkjr/slopnot/oxlint"])(
+    "is exported as %s",
+    async (specifier) => {
+      const module = await import(specifier)
+      expect(module.default).toBe(config)
+    }
+  )
 
   it("declares the slopnot, perfectionist and no-only-tests JS plugins", () => {
     expect(config.jsPlugins.map((entry) => entry.name)).toEqual([
@@ -172,7 +179,7 @@ describe("index.js config", () => {
   })
 })
 
-describe("oxlint CLI with index.js", () => {
+describe("oxlint CLI with configs/oxlint.js", () => {
   let dir
 
   beforeAll(() => {
@@ -216,143 +223,9 @@ describe("oxlint CLI with index.js", () => {
   })
 
   it("runs every enabled slopnot rule", async () => {
-    const diagnostics = await lint({
-      "calls.ts": [
-        'export const read = (target: Map<string, number>) => Reflect.get(target, "size");',
-        "export const call = (fn: () => number) => Reflect.apply(fn, undefined, []);",
-        "const extra = { a: 1 };",
-        "export const options = (flag: boolean) => ({ ...(flag ? extra : {}) });",
-        "export const take = (value: object) => value;",
-        "export const parse = (text: string): unknown => JSON.parse(text);",
-        "",
-      ].join("\n"),
-      "effect.tsx": [
-        'import { useEffect } from "react";',
-        "export function App() {",
-        "  useEffect(() => {});",
-        "  return null;",
-        "}",
-        "",
-      ].join("\n"),
-      "react.d.ts": [
-        'declare module "react" {',
-        "  export function useEffect(effect: () => void, deps?: ReadonlyArray<string>): void;",
-        "}",
-        "",
-      ].join("\n"),
-      "slop.test.ts": [
-        'import { vi } from "vitest";',
-        'vi.mock("./slop");',
-        "",
-      ].join("\n"),
-      "slop.ts": [
-        "export const isMap = (value: Set<string> | Map<string, string>) => value instanceof Map;",
-        "export const strings = [1, 2].filter(Boolean).map(String);",
-        "export const accept = (input: unknown) => input;",
-        'export const isText = (input: number | string) => typeof input === "string";',
-        "export const userList: Array<string> = [];",
-        "",
-      ].join("\n"),
-      "types.ts": [
-        "export type Hidden = unknown;",
-        "export type Bag = Record<string, unknown>;",
-        "export const widened: unknown = 1;",
-        'const broad = "a" as unknown;',
-        "export const narrowed = broad as string;",
-        "export const chained = (narrowed as number | string) as number;",
-        "export const copies = [1, 2].reduce((acc: Array<number>, x) => acc.concat(x), []);",
-        "",
-      ].join("\n"),
-      "view.jsx":
-        'export const view = (ready) => <div>{ready ? "yes" : "no"}</div>;\n',
-      "vitest.d.ts": [
-        'declare module "vitest" {',
-        "  export const vi: { mock(path: string): void };",
-        "}",
-        "",
-      ].join("\n"),
-    })
-    expect(diagnostics).toHaveLength(20)
-    expect(diagnostics).toEqual(
-      expect.arrayContaining([
-        { code: "slopnot(no-reflect-get)", filename: "calls.ts", line: 1 },
-        { code: "slopnot(no-reflect-apply)", filename: "calls.ts", line: 2 },
-        {
-          code: "slopnot(no-conditional-empty-object-spread)",
-          filename: "calls.ts",
-          line: 4,
-        },
-        { code: "slopnot(no-object-params)", filename: "calls.ts", line: 5 },
-        {
-          code: "slopnot(no-unknown-returns)",
-          filename: "calls.ts",
-          line: 6,
-        },
-        { code: "slopnot(no-ternary-in-jsx)", filename: "view.jsx", line: 1 },
-        {
-          code: "slopnot(no-unknown-type-aliases)",
-          filename: "types.ts",
-          line: 1,
-        },
-        {
-          code: "slopnot(no-unsafe-dict-type)",
-          filename: "types.ts",
-          line: 2,
-        },
-        {
-          code: "slopnot(no-known-value-widening)",
-          filename: "types.ts",
-          line: 3,
-        },
-        {
-          code: "slopnot(no-known-value-widening)",
-          filename: "types.ts",
-          line: 4,
-        },
-        {
-          code: "slopnot(no-wide-then-assert)",
-          filename: "types.ts",
-          line: 5,
-        },
-        {
-          code: "slopnot(no-chained-type-asserts)",
-          filename: "types.ts",
-          line: 6,
-        },
-        {
-          code: "slopnot(no-reduce-accumulator-copy)",
-          filename: "types.ts",
-          line: 7,
-        },
-        {
-          code: "slopnot(require-use-effect-arguments)",
-          filename: "effect.tsx",
-          line: 3,
-        },
-        { code: "slopnot(no-instanceof)", filename: "slop.ts", line: 1 },
-        {
-          code: "slopnot(no-array-filter-map)",
-          filename: "slop.ts",
-          line: 2,
-        },
-        {
-          code: "slopnot(no-unknown-parameters)",
-          filename: "slop.ts",
-          line: 3,
-        },
-        { code: "slopnot(no-runtime-typeof)", filename: "slop.ts", line: 4 },
-        {
-          code: "slopnot(no-shape-in-symbol-names)",
-          filename: "slop.ts",
-          line: 5,
-        },
-        {
-          code: "slopnot(no-module-mocking)",
-          filename: "slop.test.ts",
-          line: 2,
-        },
-      ])
-    )
+    const diagnostics = await lint(slopProjectFiles)
+    expect(diagnostics).toHaveLength(slopProjectDiagnostics.length)
+    expect(diagnostics).toEqual(expect.arrayContaining(slopProjectDiagnostics))
   })
 
   it("type-checks TypeScript files", async () => {

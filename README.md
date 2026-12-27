@@ -1,10 +1,57 @@
 # slopnot
 
-A strict [Oxlint](https://oxc.rs/docs/guide/usage/linter) config for JS and TS projects. It extends from [@nkzw/oxlint-config](https://github.com/nkzw-tech/oxlint-config) and adds extra rules for type safety.
+A strict lint preset for JS and TS projects, for [Oxlint](https://oxc.rs/docs/guide/usage/linter) and [`bun lint`](https://bun.com/docs/lint). It extends from [@nkzw/oxlint-config](https://github.com/nkzw-tech/oxlint-config) and adds extra rules for type safety.
 
 ## Usage
 
+Both linters read the preset from an `oxlint.config.ts`. The rules are the same, pick the entry point of the linter that runs it.
+
+### Oxlint
+
+```sh
+bun add -d @xkjr/slopnot oxlint eslint-plugin-perfectionist eslint-plugin-no-only-tests
+```
+
+```ts
+// oxlint.config.ts
+import config from "@xkjr/slopnot/oxlint"
+
+export default config
+```
+
 If using Node.js 22, a minimum version of 22.18 is required to load `oxlint.config.ts` without extra flags, Node.js 24 is fully compatible.
+
+### bun lint
+
+Requires Bun 1.5 or later. The `oxlint` package is not needed.
+
+```sh
+bun add -d @xkjr/slopnot eslint-plugin-perfectionist eslint-plugin-no-only-tests
+```
+
+```ts
+// oxlint.config.ts
+import config from "@xkjr/slopnot/bun"
+
+export default config
+```
+
+If `package.json` has a `lint` script, set it to `bun lint`, otherwise `bun lint` runs that script instead of the linter.
+
+`bun lint` uses the rule set of Oxlint 1.87, so `@xkjr/slopnot/bun` leaves out the one option that is newer: `await-thenable` also reports a `Promise.all` over an array that mixes promises and plain values.
+
+### Rules only
+
+`@xkjr/slopnot/plugin` is the ESLint-style plugin without the preset. To pick single rules with Bun's own lint config:
+
+```toml
+# bunfig.toml
+[lint]
+plugins = ["@xkjr/slopnot/plugin"]
+
+[lint.rules]
+"slopnot/no-instanceof" = "error"
+```
 
 ## Migrating an existing project
 

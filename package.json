@@ -1,21 +1,34 @@
 {
   "name": "@xkjr/slopnot",
   "version": "1.0.1",
-  "description": "Anti-slop Oxlint plugin",
+  "description": "Anti-slop lint preset and rules for Oxlint and bun lint",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/xkjr/slopnot.git"
   },
   "files": [
-    "index.js",
+    "configs",
     "plugins",
     "shared"
   ],
   "type": "module",
-  "main": "./index.js",
+  "main": "./configs/oxlint.js",
+  "types": "./configs/oxlint.d.ts",
   "exports": {
-    ".": "./index.js"
+    ".": {
+      "types": "./configs/oxlint.d.ts",
+      "default": "./configs/oxlint.js"
+    },
+    "./bun": {
+      "types": "./configs/bun.d.ts",
+      "default": "./configs/bun.js"
+    },
+    "./oxlint": {
+      "types": "./configs/oxlint.d.ts",
+      "default": "./configs/oxlint.js"
+    },
+    "./plugin": "./plugins/index.js"
   },
   "scripts": {
     "changeset": "changeset",
@@ -37,6 +50,11 @@
     "eslint-plugin-no-only-tests": "^3.4.0",
     "eslint-plugin-perfectionist": "^5.14.0",
     "oxlint": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "oxlint": {
+      "optional": true
+    }
   },
   "trustedDependencies": [
     "lefthook"

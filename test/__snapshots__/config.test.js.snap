@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`index.js config > matches the rule set snapshot 1`] = `
+exports[`configs/oxlint.js > matches the rule set snapshot 1`] = `
 {
   "overrides": [
     {
